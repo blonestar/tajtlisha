@@ -5,7 +5,10 @@ import type { ProjectSource } from '../../../src/shared/types/project';
 import { DEFAULT_SUBTITLE_STYLE } from '../../../src/shared/subtitle-geometry';
 import { renderWithI18n } from '../renderWithI18n';
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
 
 const source: ProjectSource = {
   inputPath: '/clips/clip.mp4',
@@ -134,5 +137,26 @@ describe('VideoPreview', () => {
       pause.mockRestore();
       paused.mockRestore();
     }
+  });
+
+  it('mutes the video from the transport bar and remembers it for the next preview', () => {
+    const { container } = renderPreview();
+    const video = container.querySelector('video') as HTMLVideoElement;
+    expect(video.muted).toBe(false);
+    expect(video.volume).toBe(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mute' }));
+    expect(video.muted).toBe(true);
+    expect(screen.getByRole('button', { name: 'Unmute' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Unmute' })).toHaveAttribute('title', 'Unmute (M)');
+
+    cleanup();
+    const next = renderPreview();
+    expect((next.container.querySelector('video') as HTMLVideoElement).muted).toBe(true);
+  });
+
+  it('says so in the tooltip when the clip has no audio track', () => {
+    renderPreview({ source: { ...source, hasAudio: false } });
+    expect(screen.getByRole('button', { name: 'Mute' })).toHaveAttribute('title', 'This clip has no audio track');
   });
 });

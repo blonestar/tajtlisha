@@ -28,9 +28,12 @@ test('launches Tajtlisha, shows the empty state and opens Settings as an overlay
     const window = await app.firstWindow();
     await expect
       .poll(() =>
-        window.evaluate(
-          () => typeof (globalThis as { tajtlisha?: { project?: { selectVideo?: unknown } } }).tajtlisha?.project?.selectVideo
-        )
+        window
+          .evaluate(
+            () => typeof (globalThis as { tajtlisha?: { project?: { selectVideo?: unknown } } }).tajtlisha?.project?.selectVideo
+          )
+          // The first window can still be on its initial blank page; loading the renderer destroys that context.
+          .catch(() => 'loading')
       )
       .toBe('function');
     expect(
