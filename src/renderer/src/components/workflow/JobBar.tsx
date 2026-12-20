@@ -5,8 +5,8 @@ import CircleCheck from 'lucide-react/dist/esm/icons/circle-check.js';
 import CircleAlert from 'lucide-react/dist/esm/icons/circle-alert.js';
 import Info from 'lucide-react/dist/esm/icons/info.js';
 import X from 'lucide-react/dist/esm/icons/x.js';
-import type { JobStage } from '../../../../shared/types/jobs';import './workflow.css';
-
+import type { JobStage } from '../../../../shared/types/jobs';
+import './workflow.css';
 
 export type JobBarJob = {
   kind: 'transcribe' | 'translate' | 'summarize' | 'export' | 'preview';
@@ -86,6 +86,7 @@ export function JobBar({ job, result, onCancel, onDismiss }: JobBarProps): React
           >
             {hasProgress && <span className="job-bar-fill" style={{ width: `${percent}%` }} />}
           </div>
+          {hasProgress && <span className="job-bar-percent">{percent}%</span>}
           <span className="job-bar-elapsed muted">
             {t('captions.job.elapsed', { time: formatElapsed(now - job.startedAt) })}
           </span>

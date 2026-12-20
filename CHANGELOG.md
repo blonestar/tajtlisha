@@ -7,8 +7,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 ## [Unreleased]
 
 ### Added
+- Transcribe and translate a clip in one action. The AI panel shows progress for each step and keeps the transcript if you cancel translation.
+- Move and resize captions on a full-width audio waveform. Zoom in, snap to audio boundaries, replay a caption or loop it while fine-tuning the timing.
+- Search both languages and filter the caption list to rows that need review.
 - Local [MCP server](docs/mcp.md) for live editing, AI jobs, caption review, preview and export from a trusted desktop agent.
 - Volume slider and mute button in the preview transport bar. The level is remembered between sessions, and M toggles mute.
+
+### Changed
+- The editor places the video on the left and Captions, AI tools and Style on the right. Playback and trimming controls span the workspace below both panels.
+- New clips open in AI tools. After processing, the editor shows the original and translation together for each caption.
 
 ### Fixed
 - The preview played with no sound on Linux with PipeWire 1.6. Electron 31 sent only silence to the sound server; the app now uses Electron 45.

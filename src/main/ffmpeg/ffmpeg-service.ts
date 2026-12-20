@@ -62,6 +62,13 @@ export class FfmpegService {
     });
   }
 
+  async streamAudio(inputPath: string, onBinary: (chunk: Buffer) => void, signal?: AbortSignal): Promise<void> {
+    await runProcess(this.ffmpegPath, [
+      '-v', 'error', '-i', inputPath, '-map', '0:a:0', '-ac', '1',
+      '-af', 'aresample=8000:async=1:first_pts=0', '-f', 'u8', 'pipe:1'
+    ], { signal, onBinary });
+  }
+
   ffprobe(args: string[], options: { signal?: AbortSignal } = {}): Promise<{ stdout: string; stderr: string }> {
     return runProcess(this.ffprobePath, args, options);
   }

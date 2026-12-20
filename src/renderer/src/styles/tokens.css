@@ -33,7 +33,7 @@
   color-scheme: dark;
 
   /* Surfaces */
-  --bg: #121517;
+  --bg: #101315;
   --surface-1: #181c1f;
   --surface-2: #1e2327;
   --surface-3: #262c31;
@@ -42,13 +42,13 @@
   --border-strong: #3b444b;
 
   /* Text */
-  --text: #e8e9e4;
+  --text: #f1f2f3;
   --text-muted: #9aa29e;
-  --text-faint: #6c7571;
+  --text-faint: #88918e;
 
   /* Accent (warm amber) and states */
-  --accent: #d9a648;
-  --accent-hover: #e6b65c;
+  --accent: #f2b345;
+  --accent-hover: #ffc869;
   --accent-text: #1a1406;
   --accent-soft: rgba(217, 166, 72, 0.14);
   --success: #7fbf8e;
@@ -61,14 +61,14 @@
 
   /* Track colors (timeline blocks, badges) */
   --track-original: #5f9e7a;
-  --track-translation: #d9a648;
+  --track-translation: #f2b345;
 
   /* Type */
   --font-ui: 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, 'DejaVu Sans Mono', 'Cascadia Mono', monospace;
-  --text-xs: 11px;
+  --text-xs: 12px;
   --text-sm: 12px;
-  --text-md: 13px;
+  --text-md: 14px;
   --text-lg: 15px;
   --text-xl: 18px;
 
@@ -86,6 +86,6 @@
   --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
 
   /* Layout */
-  --topbar-height: 48px;
-  --control-height: 30px;
+  --topbar-height: 52px;
+  --control-height: 32px;
 }

@@ -730,6 +730,9 @@ describe('project:save and project:loadLast', () => {
     await expect(ipc.invoke(IPC_CHANNELS.projectCreatePreviewProxy, fakeOwner(1), { jobId: 'p', inputPath: '/etc/passwd' })).rejects.toThrow(
       '[UNKNOWN] inputPath is not an open video.'
     );
+    await expect(ipc.invoke(IPC_CHANNELS.projectWaveform, fakeOwner(1), { jobId: 'w', inputPath: '/etc/passwd' })).rejects.toThrow(
+      '[UNKNOWN] inputPath is not an open video.'
+    );
     await expect(ipc.invoke(IPC_CHANNELS.projectRenderPreviewFrame, fakeOwner(1), frame)).rejects.toThrow('[UNKNOWN]');
     expect(createPreviewProxy).not.toHaveBeenCalled();
     expect(renderPreviewFrame).not.toHaveBeenCalled();

@@ -1,8 +1,11 @@
 import type { ReactElement } from 'react';
+import { MAX_VIDEO_CONTEXT_CHARS } from '../../../../shared/ai-instructions';
+import type { AppSettings } from '../../../../shared/types/settings';
+import ChevronRight from 'lucide-react/dist/esm/icons/chevron-right.js';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import ArrowRight from 'lucide-react/dist/esm/icons/arrow-right.js';
-import CircleCheck from 'lucide-react/dist/esm/icons/circle-check.js';
+import type { AiProviderId } from '../../../../shared/types/ai';
 import AudioLines from 'lucide-react/dist/esm/icons/audio-lines.js';
 import NotebookPen from 'lucide-react/dist/esm/icons/notebook-pen.js';
 import ScrollText from 'lucide-react/dist/esm/icons/scroll-text.js';
@@ -36,7 +39,7 @@ export type GeneratePanelProps = {
   hasAudio: boolean;
   /** Provider for transcription. */
   transcriptionProvider: GenerateProviderInfo | null;
-  /** Provider for translation and transcript correction. Shown only when it differs from the transcription provider. */
+  /** Provider for translation and transcript correction. */
   textProvider: GenerateProviderInfo | null;
   /** Provider for the summary. Checked only when the summary is enabled. */
   summaryProvider: GenerateProviderInfo | null;
@@ -61,7 +64,10 @@ export type GeneratePanelProps = {
   onTranslate(): void;
   onSummarize?(): void;
   onShowSummary?(): void;
-  onOpenSettings(): void;
+  connector?: AppSettings['aiConnector'];
+  onGenerate?(): void;
+  onAdd?(): void;
+  onOpenSettings(section?: 'translation' | 'transcription' | 'connectors'): void;
 };
 
 type Reason = { key: string; values?: Record<string, string> };
@@ -74,7 +80,6 @@ function contextPreview(text: string): string {
   return flat.length > CONTEXT_PREVIEW_CHARS ? `${flat.slice(0, CONTEXT_PREVIEW_CHARS)}...` : flat;
 }
 
-/** First reason that blocks an action, or null when it can run. */
 /** Why one AI step cannot run with this provider, or null when it can. */
 function providerBlock(
   provider: GenerateProviderInfo | null,
@@ -110,27 +115,8 @@ function summarizeBlock(props: GeneratePanelProps): Reason | null {
   return providerBlock(props.summaryProvider, 'canSummarize', 'captions.generate.reason.cannotSummarize');
 }
 
-/** Provider name with its connection state. */
-function ProviderState({ provider, label }: { provider: GenerateProviderInfo; label?: string }): ReactElement {
-  const { t } = useTranslation();
-
-  return (
-    <span className="generate-provider-name">
-      {label ?? provider.displayName}
-      {provider.connected ? (
-        <span className="badge badge-success">
-          <CircleCheck aria-hidden="true" size={12} />
-          {t('captions.generate.providerConnected')}
-        </span>
-      ) : (
-        <span className="badge badge-muted">{t('captions.generate.providerNotConnected')}</span>
-      )}
-    </span>
-  );
-}
-
 /**
- * Compact toolbar for the AI steps. Every disabled action names the reason
+ * AI controls alongside the video. Every disabled action names the reason
  * next to it, so the user never has to guess why a button does nothing.
  */
 export function GeneratePanel(props: GeneratePanelProps): ReactElement {
@@ -160,9 +146,13 @@ export function GeneratePanel(props: GeneratePanelProps): ReactElement {
 
   // Detected language that is not in the list (for example Malay), shown as its own option.
   const otherSourceLanguage =
-    sourceLanguage !== 'auto' && !(PROJECT_LANGUAGES as readonly string[]).includes(sourceLanguage) ? sourceLanguage : null;
+    sourceLanguage !== 'auto' && !(PROJECT_LANGUAGES as readonly string[]).includes(sourceLanguage)
+      ? sourceLanguage
+      : null;
   const transcribeReason = transcribeBlock(props);
   const translateReason = translateBlock(props);
+  const combinedReason =
+    transcribeReason ?? providerBlock(textProvider, 'canTranslate', 'captions.generate.reason.cannotTranslate');
   const summarizeReason = summarizeBlock(props);
   // Settings is offered whenever a provider that an action needs is missing or not connected.
   const neededProviders = [transcriptionProvider, textProvider, ...(summaryEnabled ? [summaryProvider] : [])];
@@ -181,6 +171,7 @@ export function GeneratePanel(props: GeneratePanelProps): ReactElement {
 
   return (
     <div className="generate-panel" role="toolbar" aria-label={t('captions.generate.toolbar')}>
+      <h2>{t('studio.generate')}</h2>
       <div className="generate-languages">
         <div className="field generate-field">
           <span className="field-label" id="generate-source-language">
@@ -223,94 +214,122 @@ export function GeneratePanel(props: GeneratePanelProps): ReactElement {
         </div>
       </div>
 
+      <div className="generate-context">
+        <button
+          type="button"
+          className={hasContext ? 'btn btn-ghost btn-sm generate-context-set' : 'btn btn-ghost btn-sm'}
+          disabled={!hasSource}
+          title={contextTitle}
+          aria-haspopup="dialog"
+          onClick={() => setContextOpen(true)}
+        >
+          <NotebookPen aria-hidden="true" size={14} />
+          {t('captions.context.button')}
+          {hasContext && <span className="generate-context-dot" aria-hidden="true" />}
+        </button>
+        <textarea
+          className="textarea"
+          aria-label={t('captions.context.textLabel')}
+          rows={2}
+          key={videoContext}
+          defaultValue={videoContext}
+          maxLength={MAX_VIDEO_CONTEXT_CHARS}
+          placeholder={t('captions.context.placeholder')}
+          onBlur={(event) => {
+            if (event.currentTarget.value !== videoContext) onVideoContextChange(event.currentTarget.value);
+          }}
+        />
+      </div>
       <div className="generate-provider">
-        <span className="field-label">{t('captions.generate.provider')}</span>
-        {transcriptionProvider ? (
-          <ProviderState provider={transcriptionProvider} />
-        ) : (
-          <span className="muted">{t('captions.generate.noProvider')}</span>
-        )}
-        {textProvider && textProvider.id !== transcriptionProvider?.id ? (
-          <ProviderState
-            provider={textProvider}
-            label={t('captions.generate.textProviderLabel', { provider: textProvider.displayName })}
-          />
-        ) : null}
+        {(['transcription', 'translation'] as const).map((role) => {
+          const provider = role === 'transcription' ? transcriptionProvider : textProvider;
+          const models =
+            role === 'transcription'
+              ? props.connector?.transcriptionModelByProvider
+              : props.connector?.textModelByProvider;
+          const model = provider && models?.[provider.id as AiProviderId];
+          return (
+            <button key={role} type="button" className="btn provider-choice" onClick={() => onOpenSettings(role)}>
+              <span>{t('settings.nav.' + role)}</span>
+              <span className="provider-value">
+                {provider?.displayName ?? t('captions.generate.noProvider')}
+                {model && ' · ' + model}
+              </span>
+              {provider && (
+                <span className={provider.connected ? 'connection ready' : 'connection'}>
+                  {t(
+                    provider.connected
+                      ? 'captions.generate.providerConnected'
+                      : 'captions.generate.providerNotConnected'
+                  )}
+                </span>
+              )}
+              <ChevronRight size={15} />
+            </button>
+          );
+        })}
         {needsSettings && (
-          <button type="button" className="btn btn-sm" onClick={onOpenSettings}>
+          <button type="button" className="btn btn-sm" onClick={() => onOpenSettings('connectors')}>
             {t('captions.generate.openSettings')}
           </button>
         )}
       </div>
-
       <div className="generate-actions">
-        <div className="generate-action">
-          <button
-            type="button"
-            className={hasContext ? 'btn generate-context-set' : 'btn'}
-            disabled={!hasSource}
-            title={contextTitle}
-            aria-haspopup="dialog"
-            onClick={() => setContextOpen(true)}
-          >
-            <NotebookPen aria-hidden="true" size={14} />
-            {t('captions.context.button')}
-            {hasContext && <span className="generate-context-dot" aria-hidden="true" />}
-          </button>
-        </div>
+        {props.onGenerate && (
+          <div className="generate-action generate-both">
+            <button type="button" className="btn btn-primary" disabled={!!combinedReason} onClick={props.onGenerate}>
+              <AudioLines size={17} />
+              {t('studio.both')}
+            </button>
+            {combinedReason && !transcribeReason && !captionCount && (
+              <span className="generate-reason">{t(combinedReason.key, combinedReason.values)}</span>
+            )}
+          </div>
+        )}
         {timingSource === 'speech_detection' && (
-          <span
-            className="badge badge-warning"
-            title={t('captions.generate.timingApproximateHint')}
-          >
+          <span className="badge badge-warning" title={t('captions.generate.timingApproximateHint')}>
             <TriangleAlert aria-hidden="true" size={12} />
             {t('captions.generate.timingApproximate')}
           </span>
         )}
         <div className="generate-action">
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={transcribeReason !== null}
-            onClick={onTranscribe}
-          >
+          <button type="button" className="btn" disabled={transcribeReason !== null} onClick={onTranscribe}>
             <AudioLines aria-hidden="true" size={14} />
-            {captionCount > 0
-              ? t('captions.generate.transcribeAgain')
-              : t('captions.generate.transcribe')}
+            {captionCount > 0 ? t('captions.generate.transcribeAgain') : t('captions.generate.transcribe')}
           </button>
           {transcribeReason && (
             <span className="generate-reason">{t(transcribeReason.key, transcribeReason.values)}</span>
           )}
         </div>
-        <div className="generate-action">
-          <button
-            type="button"
-            className="btn"
-            disabled={translateReason !== null}
-            title={
-              translateReason === null && rowsNeedingTranslation === 0
-                ? t('captions.generate.translateAgainHint')
-                : undefined
-            }
-            onClick={onTranslate}
-          >
-            <Sparkles aria-hidden="true" size={14} />
-            {translateLabel}
+        {!captionCount && props.onAdd ? (
+          <button type="button" className="btn" onClick={props.onAdd} disabled={props.busy || !hasSource}>
+            {t('studio.add')}
           </button>
-          {translateReason && (
-            <span className="generate-reason">{t(translateReason.key, translateReason.values)}</span>
-          )}
-        </div>
+        ) : (
+          <div className="generate-action">
+            <button
+              type="button"
+              className="btn"
+              disabled={translateReason !== null}
+              title={
+                translateReason === null && rowsNeedingTranslation === 0
+                  ? t('captions.generate.translateAgainHint')
+                  : undefined
+              }
+              onClick={onTranslate}
+            >
+              <Sparkles aria-hidden="true" size={14} />
+              {translateLabel}
+            </button>
+            {translateReason && (
+              <span className="generate-reason">{t(translateReason.key, translateReason.values)}</span>
+            )}
+          </div>
+        )}
         {summaryEnabled && (
           <div className="generate-action">
             <div className="generate-button-row">
-              <button
-                type="button"
-                className="btn"
-                disabled={summarizeReason !== null}
-                onClick={onSummarize}
-              >
+              <button type="button" className="btn" disabled={summarizeReason !== null} onClick={onSummarize}>
                 <ScrollText aria-hidden="true" size={14} />
                 {hasSummary ? t('captions.generate.summarizeAgain') : t('captions.generate.summarize')}
               </button>

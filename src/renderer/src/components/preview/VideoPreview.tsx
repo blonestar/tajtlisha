@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import {
   forwardRef,
   useCallback,
@@ -39,6 +40,7 @@ import './preview.css';
 
 export type VideoPreviewHandle = {
   play: () => void;
+  replay: (range: TrimRange) => void;
   pause: () => void;
   toggle: () => void;
   /** Seeks to a source-absolute time. Clamped to the trim range. */
@@ -72,6 +74,9 @@ export type VideoPreviewProps = {
   exactFrameBusy?: boolean;
   /** Shown instead of the player while there is no source. */
   emptyState?: ReactNode;
+  transportHost?: HTMLElement | null;
+  loopButton?: ReactNode;
+  loopRange?: TrimRange | null;
 };
 
 type StageSize = { width: number; height: number };
@@ -100,6 +105,7 @@ export const VideoPreview = forwardRef<VideoPreviewHandle, VideoPreviewProps>(fu
   const videoRef = useRef<HTMLVideoElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const [stageSize, setStageSize] = useState<StageSize>({ width: 0, height: 0 });
+  const replay = useRef<TrimRange | null>(null);
   const [playing, setPlaying] = useState(false);
   const [currentMs, setCurrentMs] = useState(trim.startMs);
   const [audio, setAudio] = useState<PreviewAudio>(() => loadPreviewAudio(browserStorage()));
@@ -138,6 +144,7 @@ export const VideoPreview = forwardRef<VideoPreviewHandle, VideoPreviewProps>(fu
     const video = videoRef.current;
     if (!video) return;
 
+    if (latest.current.exactFrame || latest.current.exactFrameBusy) latest.current.onCloseExactFrame?.();
     seekTo(nextTimeOnPlay(video.currentTime * 1000, latest.current.trim));
     // Autoplay rejections are not actionable here; real media failures arrive through onError.
     void Promise.resolve(video.play()).catch(() => undefined);
@@ -158,6 +165,7 @@ export const VideoPreview = forwardRef<VideoPreviewHandle, VideoPreviewProps>(fu
     const video = videoRef.current;
     const from = video ? video.currentTime * 1000 : currentMs;
     pause();
+    if (exactFrame || exactFrameBusy) onCloseExactFrame?.();
     seekTo(stepTime(from, frames, trim));
   };
 
@@ -171,13 +179,25 @@ export const VideoPreview = forwardRef<VideoPreviewHandle, VideoPreviewProps>(fu
 
   const toggleAudioMute = useCallback(() => updateAudio(toggleMute), [updateAudio]);
 
-  useImperativeHandle(ref, () => ({ play, pause, toggle, seek: seekTo, toggleMute: toggleAudioMute }), [
-    play,
-    pause,
-    toggle,
-    seekTo,
-    toggleAudioMute
-  ]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      play,
+      pause,
+      toggle,
+      toggleMute: toggleAudioMute,
+      seek(ms) {
+        replay.current = null;
+        seekTo(ms);
+      },
+      replay(range) {
+        replay.current = range;
+        seekTo(range.startMs);
+        play();
+      }
+    }),
+    [play, pause, toggle, seekTo, toggleAudioMute]
+  );
 
   // Time reporting while playing, and the trim end/start guard.
   useEffect(() => {
@@ -188,10 +208,23 @@ export const VideoPreview = forwardRef<VideoPreviewHandle, VideoPreviewProps>(fu
       const video = videoRef.current;
       if (!video) return;
 
-      const range = latest.current.trim;
+      const { trim, loopRange } = latest.current;
+      const segment = replay.current ?? loopRange;
+      const range = segment
+        ? {
+            startMs: clampToTrim(segment.startMs, trim),
+            endMs: clampToTrim(segment.endMs, trim)
+          }
+        : trim;
       let ms = video.currentTime * 1000;
 
       if (reachedTrimEnd(ms, range)) {
+        replay.current = null;
+        if (loopRange && range.endMs > range.startMs) {
+          seekTo(range.startMs);
+          frameId = requestAnimationFrame(tick);
+          return;
+        }
         video.currentTime = range.endMs / 1000;
         video.pause();
         report(range.endMs);
@@ -209,7 +242,7 @@ export const VideoPreview = forwardRef<VideoPreviewHandle, VideoPreviewProps>(fu
 
     frameId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frameId);
-  }, [playing, report]);
+  }, [playing, report, seekTo]);
 
   // Keep the paused playhead inside the trim when the trim changes.
   useEffect(() => {
@@ -273,6 +306,82 @@ export const VideoPreview = forwardRef<VideoPreviewHandle, VideoPreviewProps>(fu
   const muteLabel = silent ? t('preview.unmute') : t('preview.mute');
   const VolumeIcon = silent ? VolumeX : audio.volume < 0.5 ? Volume1 : Volume2;
 
+  const transport = (
+    <div className="video-preview-transport">
+      <button
+        type="button"
+        className="btn btn-icon btn-ghost"
+        aria-label={t('preview.stepBack')}
+        title={t('preview.stepBack')}
+        onClick={() => stepFrames(-1)}
+      >
+        <StepBack size={16} />
+      </button>
+      <button
+        type="button"
+        className="btn btn-icon btn-primary transport-play"
+        aria-label={playing ? t('preview.pause') : t('preview.play')}
+        title={playing ? t('preview.pause') : t('preview.play')}
+        onClick={toggle}
+      >
+        {playing ? <Pause size={16} /> : <Play size={16} />}
+      </button>
+      <button
+        type="button"
+        className="btn btn-icon btn-ghost"
+        aria-label={t('preview.stepForward')}
+        title={t('preview.stepForward')}
+        onClick={() => stepFrames(1)}
+      >
+        <StepForward size={16} />
+      </button>
+      {props.loopButton}
+      <div className="video-preview-time">
+        <span className="mono">
+          {formatTimecode(relativeMs)} / {formatTimecode(trimLengthMs)}
+        </span>
+        <span className="video-preview-source muted">
+          {t('preview.sourceTime', { time: formatTimecode(currentMs) })}
+        </span>
+      </div>
+      <button
+        type="button"
+        className="btn btn-sm"
+        title={t('preview.exactFrameTooltip')}
+        disabled={!onRequestExactFrame || exactFrameBusy}
+        onClick={() => onRequestExactFrame?.()}
+      >
+        <Frame size={14} />
+        {exactFrameBusy ? t('preview.exactFrameBusy') : t('preview.exactFrame')}
+      </button>
+      <div className="video-preview-volume">
+        <button
+          type="button"
+          className="btn btn-icon btn-ghost"
+          aria-label={muteLabel}
+          aria-pressed={silent}
+          title={source.hasAudio ? `${muteLabel} (M)` : t('preview.noAudio')}
+          onClick={toggleAudioMute}
+        >
+          <VolumeIcon size={16} />
+        </button>
+        <Slider.Root
+          className="slider video-preview-volume-slider"
+          min={0}
+          max={100}
+          step={1}
+          value={[silent ? 0 : Math.round(audio.volume * 100)]}
+          onValueChange={([value]) => updateAudio((current) => withVolume(current, value / 100))}
+        >
+          <Slider.Track className="slider-track">
+            <Slider.Range className="slider-range" />
+          </Slider.Track>
+          <Slider.Thumb className="slider-thumb" aria-label={t('preview.volume')} />
+        </Slider.Root>
+      </div>
+    </div>
+  );
+
   return (
     <div className="video-preview">
       <div className="video-preview-stage" ref={stageRef}>
@@ -286,10 +395,17 @@ export const VideoPreview = forwardRef<VideoPreviewHandle, VideoPreviewProps>(fu
             onClick={toggle}
             onPlay={() => setPlayingState(true)}
             onPause={() => {
+              replay.current = null;
               setPlayingState(false);
               report((videoRef.current?.currentTime ?? 0) * 1000);
             }}
-            onEnded={() => setPlayingState(false)}
+            onEnded={() => {
+              replay.current = null;
+              if (props.loopRange) {
+                seekTo(props.loopRange.startMs);
+                play();
+              } else setPlayingState(false);
+            }}
             onLoadedMetadata={() => seekTo(latest.current.trim.startMs)}
             onError={() => latest.current.onPlaybackError(videoRef.current?.error?.code ?? 'unknown')}
           />
@@ -319,84 +435,15 @@ export const VideoPreview = forwardRef<VideoPreviewHandle, VideoPreviewProps>(fu
                 frameHeight={frame.height}
                 activeWordIndex={activeWordIndex}
               />
-              {watermark ? <WatermarkOverlay watermark={watermark} frameWidth={frame.width} frameHeight={frame.height} /> : null}
+              {watermark ? (
+                <WatermarkOverlay watermark={watermark} frameWidth={frame.width} frameHeight={frame.height} />
+              ) : null}
             </>
           )}
         </div>
       </div>
 
-      <div className="video-preview-transport">
-        <button
-          type="button"
-          className="btn btn-icon"
-          aria-label={playing ? t('preview.pause') : t('preview.play')}
-          title={playing ? t('preview.pause') : t('preview.play')}
-          onClick={toggle}
-        >
-          {playing ? <Pause size={16} /> : <Play size={16} />}
-        </button>
-        <button
-          type="button"
-          className="btn btn-icon btn-ghost"
-          aria-label={t('preview.stepBack')}
-          title={t('preview.stepBack')}
-          onClick={() => stepFrames(-1)}
-        >
-          <StepBack size={16} />
-        </button>
-        <button
-          type="button"
-          className="btn btn-icon btn-ghost"
-          aria-label={t('preview.stepForward')}
-          title={t('preview.stepForward')}
-          onClick={() => stepFrames(1)}
-        >
-          <StepForward size={16} />
-        </button>
-        <div className="video-preview-volume">
-          <button
-            type="button"
-            className="btn btn-icon btn-ghost"
-            aria-label={muteLabel}
-            aria-pressed={silent}
-            title={source.hasAudio ? `${muteLabel} (M)` : t('preview.noAudio')}
-            onClick={toggleAudioMute}
-          >
-            <VolumeIcon size={16} />
-          </button>
-          <Slider.Root
-            className="slider video-preview-volume-slider"
-            min={0}
-            max={100}
-            step={1}
-            value={[silent ? 0 : Math.round(audio.volume * 100)]}
-            onValueChange={([value]) => updateAudio((current) => withVolume(current, value / 100))}
-          >
-            <Slider.Track className="slider-track">
-              <Slider.Range className="slider-range" />
-            </Slider.Track>
-            <Slider.Thumb className="slider-thumb" aria-label={t('preview.volume')} />
-          </Slider.Root>
-        </div>
-        <div className="video-preview-time">
-          <span className="mono">
-            {formatTimecode(relativeMs)} / {formatTimecode(trimLengthMs)}
-          </span>
-          <span className="video-preview-source muted">
-            {t('preview.sourceTime', { time: formatTimecode(currentMs) })}
-          </span>
-        </div>
-        <button
-          type="button"
-          className="btn btn-sm"
-          title={t('preview.exactFrameTooltip')}
-          disabled={!onRequestExactFrame || exactFrameBusy}
-          onClick={() => onRequestExactFrame?.()}
-        >
-          <Frame size={14} />
-          {exactFrameBusy ? t('preview.exactFrameBusy') : t('preview.exactFrame')}
-        </button>
-      </div>
+      {props.transportHost ? createPortal(transport, props.transportHost) : transport}
     </div>
   );
 });

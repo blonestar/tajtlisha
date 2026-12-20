@@ -26,7 +26,7 @@ export type ProjectIpcDeps = {
   ipc: IpcRegistrar;
   jobs: JobRegistry;
   dialogs: Pick<DesktopDialogs, 'showOpenDialog'>;
-  mediaService: Pick<MediaService, 'probe' | 'createPreviewProxy'>;
+  mediaService: Pick<MediaService, 'probe' | 'createPreviewProxy' | 'waveform'>;
   projectStore: Pick<ProjectStore, 'loadLast' | 'save'>;
   previewProxies: Pick<PreviewProxyCache, 'get'>;
   exporter: Pick<ProjectExportService, 'renderPreviewFrame'>;
@@ -123,6 +123,12 @@ export function registerProjectIpc({
       });
       return { fileUrl: createVideoUrl(outputPath) };
     });
+  });
+
+  ipc.handle(IPC_CHANNELS.projectWaveform, (event, payload: unknown) => {
+    const input = requireRecord(payload, 'request');
+    const inputPath = requireKnownSource(sources, requireString(input.inputPath, 'inputPath'));
+    return runJob(jobs, event.sender, requireJobId(input.jobId), ({ signal }) => mediaService.waveform(inputPath, signal));
   });
 
   ipc.handle(IPC_CHANNELS.projectRenderPreviewFrame, (_event, payload: unknown): Promise<PreviewFrameResult> => {

@@ -37,7 +37,7 @@ export class MediaService {
     return this.ffmpeg.getStatus();
   }
 
-  async probe(input: MediaProbeRequest): Promise<MediaProbeResult> {
+  async probe(input: MediaProbeRequest, signal?: AbortSignal): Promise<MediaProbeResult> {
     validatePath(input.inputPath, 'inputPath');
 
     const result = await this.ffmpeg.ffprobe([
@@ -49,7 +49,7 @@ export class MediaService {
       '-of',
       'json',
       input.inputPath
-    ]);
+    ], { signal });
     const payload = JSON.parse(result.stdout) as FfprobePayload;
     const durationSeconds = payload.format?.duration ? Number(payload.format.duration) : undefined;
     const videoStream = payload.streams?.find((stream) => stream.codec_type === 'video');
@@ -63,6 +63,23 @@ export class MediaService {
       width: displaySize?.width,
       height: displaySize?.height
     };
+  }
+
+  /** Peak amplitude per 5 ms for short clips. Bound IPC size even for long recordings. */
+  async waveform(inputPath: string, signal?: AbortSignal): Promise<Uint8Array> {
+    const { durationMs, hasAudio } = await this.probe({ inputPath }, signal);
+    if (!hasAudio || !durationMs || durationMs <= 0) return new Uint8Array();
+    const peaks = new Uint8Array(Math.min(64000, Math.ceil(durationMs / 5)));
+    const binsPerSample = peaks.length / (durationMs * 8);
+    let sample = 0;
+    await this.ffmpeg.streamAudio(inputPath, (chunk) => {
+      for (const value of chunk) {
+        const index = Math.floor(sample++ * binsPerSample);
+        if (index >= peaks.length) break;
+        peaks[index] = Math.max(peaks[index], Math.abs(value - 128));
+      }
+    }, signal);
+    return peaks;
   }
 
   async trim(input: TrimRequest, options: MediaRunOptions = {}): Promise<TrimResult> {

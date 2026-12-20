@@ -42,6 +42,10 @@ Odgovornosti:
 - export controls,
 - status i progress prikaz.
 
+Editor prikazuje video levo, a desno menja prikaz izmedju AI alata, liste titlova i stila. Posle uvoza klipa bez titlova otvaraju se AI alati. Kombinovana akcija upisuje transkript u projekat pre pokretanja prevoda i koristi prepoznati jezik. Otkazivanje prevoda ostavlja originalne titlove dostupne za dalji rad.
+
+Vremenska linija ispod oba panela koristi vreme izvornog snimka. Pomeranje bloka ili njegove ivice menja samo tajming titla, uz ogranicenja susednih titlova i trim opsega. Promena se upisuje na kraju prevlacenja kao jedan korak za ponistavanje.
+
 ### Preload bridge
 
 Odgovornosti:
@@ -49,6 +53,8 @@ Odgovornosti:
 - siguran, ogranicen API izmedju renderer-a i main process-a,
 - bez direktnog Node pristupa iz UI sloja,
 - tipizirani IPC pozivi.
+
+Poziv `project.waveform({ jobId, inputPath })` prihvata samo poznat izvor i koristi postojeci mehanizam za otkazivanje poslova. Main proces preko FFmpeg-a cita mono zvuk u delovima i vraca najvise 64.000 amplituda kao `Uint8Array`. Renderer crta talasni oblik i opciono poravnava titlove sa prelazima izmedju tisine i zvuka. Izvorni fajl ostaje neizmenjen.
 
 ## Predlozeni moduli
 
