@@ -120,6 +120,13 @@
   flex: none;
   font-weight: 700;
 }
+.mcp-connected {
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  color: var(--success);
+  font-size: var(--text-sm);
+  padding: 1px 5px;
+}
 .topbar-separator {
   background: var(--border-strong);
   flex: none;

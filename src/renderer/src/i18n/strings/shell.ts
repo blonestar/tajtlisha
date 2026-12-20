@@ -15,6 +15,8 @@ export const shellStrings = {
     },
     top: {
       openVideo: 'Open video',
+      mcp: 'MCP',
+      agentConnected: 'An agent is connected to this editor',
       undo: 'Undo',
       redo: 'Redo',
       settings: 'Settings',
@@ -149,6 +151,8 @@ export const shellStrings = {
     },
     top: {
       openVideo: 'Otvori video',
+      mcp: 'MCP',
+      agentConnected: 'Agent je povezan sa ovim editorom',
       undo: 'Poništi',
       redo: 'Ponovi',
       settings: 'Podešavanja',
@@ -283,6 +287,8 @@ export const shellStrings = {
     },
     top: {
       openVideo: 'Отвори видео',
+      mcp: 'MCP',
+      agentConnected: 'Агент је повезан са овим едитором',
       undo: 'Поништи',
       redo: 'Понови',
       settings: 'Подешавања',

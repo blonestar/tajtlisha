@@ -133,3 +133,13 @@ Ako kod i docs dodju u konflikt, proveri aktuelni kod i azuriraj docs samo kada 
 ## Git i radno stablo
 
 Radni direktorijum moze biti prljav. Ne revertovati tudje izmene bez izricitog zahteva. Pre vecih izmena proveri relevantne fajlove i radi usko po zadatku.
+
+## Obrada videa preko MCP-a
+
+Kada korisnik trazi da obradis konkretan video u Tajtlishi, koristi lokalni
+`tajtlisha` MCP ako je dostupan. Tok rada i parametri su u [docs/mcp.md](docs/mcp.md).
+Prvo proveri aktivni projekat i provajdere. Sacuvaj rucne ispravke. Za prevod
+na srpski podrazumevaj latinicu i ekavicu, osim ako korisnik zatrazi drugacije.
+Pregledaj original i prevod po redovima, ispravi greske, proveri tajming i
+citljivost na kadrovima. Za zahtev za preveden video podrazumevaj prevedeni
+SRT i MP4 sa urezanim prevodom. Posle izvoza proveri ishod i navedi pune putanje.

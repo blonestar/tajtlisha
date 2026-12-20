@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, rm, stat as fsStat, writeFile } from 'node:fs/
 import { isAbsolute, join } from 'node:path';
 import { AppError } from '../../shared/errors';
 import type { ProjectDocument, ProjectLoadResult, ProjectSource } from '../../shared/types/project';
-import { PROJECT_ID_PATTERN, validateProjectDocument } from './project-schema';
+import { PROJECT_ID_PATTERN, validateProjectDocument } from '../../shared/project-schema';
 
 const POINTER_FILE = 'last.json';
 

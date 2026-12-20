@@ -321,3 +321,14 @@ Svaka greska treba da ima:
 - predlozen sledeci korak.
 
 Sve korisnicki vidljive greske moraju ici kroz `errors` translation namespace.
+
+## Lokalni MCP
+
+[Uputstvo za agenta i povezivanje](mcp.md) opisuje stdio ulaz `out/main/mcp.js`.
+Node proces koristi MCP SDK, a Electron prihvata samo tipizovane komande iz
+`src/shared/types/mcp.ts`. Instanca je jedinstvena po profilu. Main proverava
+lokalni kanal, validira komande i priprema izvore istim putem kao kod prevlacenja
+fajla. Preload povezuje samo registrovani editor sa zahtevima i odgovorima.
+React koristi zivi projekat, reducer, validaciju, istoriju, poslove i autosave
+iz istog prozora. Verzija spaja ID projekta i reviziju. AI obrada i izvoz
+ostaju u postojecim main servisima.
