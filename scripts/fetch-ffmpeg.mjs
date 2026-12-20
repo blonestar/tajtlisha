@@ -103,14 +103,10 @@ async function downloadArchive(archive, destination) {
 }
 
 function extractArchive(archive, destination) {
-  const quote = (value) => `'${value.replace(/'/g, "''")}'`;
   const result = archive.endsWith('.zip')
     ? process.platform === 'win32'
-      ? spawnSync(
-          'powershell.exe',
-          ['-NoProfile', '-NonInteractive', '-Command', `Expand-Archive -LiteralPath ${quote(archive)} -DestinationPath ${quote(destination)} -Force`],
-          { stdio: 'inherit' }
-        )
+      // Windows ships bsdtar with ZIP support. Avoid picking up Git's GNU tar on PATH.
+      ? spawnSync(path.join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-xf', archive, '-C', destination], { stdio: 'inherit' })
       : spawnSync('unzip', ['-q', archive, '-d', destination], { stdio: 'inherit' })
     : spawnSync('tar', ['-xJf', archive, '-C', destination], { stdio: 'inherit' });
 
@@ -245,7 +241,8 @@ async function fetchTarget(key) {
   const workDir = await mkdtemp(path.join(tmpdir(), 'tajtlisha-ffmpeg-'));
   try {
     extractArchive(archivePath, workDir);
-    const [topDir] = readdirSync(workDir).filter((name) => statSync(path.join(workDir, name)).isDirectory());
+    const topDir = readdirSync(workDir).find((name) => statSync(path.join(workDir, name)).isDirectory());
+    if (!topDir) throw new Error(`No directory found after extracting ${target.archive.name}`);
     const sourceDir = path.join(workDir, topDir);
 
     rmSync(destinationDir, { recursive: true, force: true });
