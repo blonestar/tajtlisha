@@ -10,7 +10,7 @@ import type { SummaryResult } from '../components/workflow/SummaryDialog';
 import { isSupportedVideoPath, SUPPORTED_FORMATS } from '../../../shared/video-formats';
 import { rowsNeedingTranslation } from '../state/selectors';
 import type { ProjectStore } from '../state/useProjectStore';
-import { captureJobContext, isContextCurrent, type JobRunner } from '../state/useJobRunner';
+import { captureJobContext, isContextCurrent, type JobRunner, type JobRunResult } from '../state/useJobRunner';
 import { describeAppError, appErrorKey } from '../utils/error-message';
 import { jobOutcomeView, type JobView } from './jobOutcome';
 import {
@@ -64,6 +64,7 @@ export type Workspace = {
   answerConfirm: (accept: boolean) => void;
   /** Asks for confirmation first when captions exist, because transcription replaces them. */
   requestTranscribe: () => void;
+  runAi: (task: 'transcribe' | 'translate' | 'summarize', replace: boolean) => Promise<JobRunResult<unknown> | undefined>;
   translate: () => void;
   /** Translates the pending rows, or, when every row is translated, asks and then translates all rows again. */
   requestTranslate: () => void;
@@ -202,7 +203,7 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
 
   const relinkVideo = useCallback(() => void chooseSource('relink'), [chooseSource]);
 
-  const transcribe = useCallback(async () => {
+  const transcribe = useCallback(async (automated = false) => {
     const current = projectRef.current;
     const config = settingsRef.current;
     const source = current.source;
@@ -237,12 +238,12 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
           ...(correction ? { correction } : {}),
           ...withVideoContext(current)
         }),
-      { isStillValid: () => isContextCurrent(context, projectRef.current, { allowEditsSince: true }) }
+      { isStillValid: () => isContextCurrent(context, projectRef.current, { allowEditsSince: !automated }) }
     );
 
     if (outcome.status !== 'done') {
       setJobResult(jobOutcomeView('transcribe', outcome, t, () => ''));
-      return;
+      return outcome;
     }
 
     const result = outcome.value;
@@ -275,6 +276,7 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
       return;
     }
     apply();
+    return { status: 'done' as const, value: { count: result.captions.length, correction: result.correction } };
   }, [api, dispatch, job, t]);
 
   const requestTranscribe = useCallback(() => {
@@ -339,13 +341,13 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
 
     if (outcome.status !== 'done') {
       setJobResult(jobOutcomeView('translate', outcome, t, () => ''));
-      return;
+      return outcome;
     }
 
     const latest = projectRef.current;
     if (latest.targetLanguage !== targetLanguage) {
       setJobResult({ kind: 'translate', status: 'error', message: t('shell.result.targetChanged') });
-      return;
+      return { status: 'stale' as const };
     }
 
     // A manual translation fix made during the job wins over the AI result, so the row must still match on both fields.
@@ -371,6 +373,7 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
           ? t('shell.result.translatedSkipped', { count: translations.length, skipped })
           : t('shell.result.translated', { count: translations.length })
     });
+    return { status: 'done' as const, value: { translated: translations.length, skipped } };
   }, [api, dispatch, job, t]);
 
   const translate = useCallback(() => runTranslate('pending'), [runTranslate]);
@@ -398,7 +401,7 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
   }, [runTranslate, t]);
 
   // The summary is informational, so caption edits during the run keep the result. Only a change of project discards it.
-  const summarize = useCallback(async () => {
+  const summarize = useCallback(async (showDialog = true) => {
     const current = projectRef.current;
     const config = settingsRef.current;
     const providerId = providerRolesOf(config, providersRef.current).summaryId;
@@ -432,7 +435,7 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
 
     if (outcome.status !== 'done') {
       setJobResult(jobOutcomeView('summarize', outcome, t, () => ''));
-      return;
+      return outcome;
     }
 
     // A failed earlier attempt must not reappear in the job bar once this one succeeded.
@@ -443,7 +446,8 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
       revision: context.revision,
       text: outcome.value.text
     });
-    setSummaryOpen(true);
+    setSummaryOpen(showDialog);
+    return outcome;
   }, [api, job, t]);
 
   const openSummary = useCallback(() => setSummaryOpen(true), []);
@@ -510,12 +514,17 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
     confirm,
     answerConfirm,
     requestTranscribe,
+    runAi: (task, replace) => {
+      if (task === 'transcribe') return transcribe(true);
+      if (task === 'translate') return runTranslate(replace ? 'all' : 'pending');
+      return summarize(false);
+    },
     translate,
     requestTranslate,
     summary,
     summaryOpen,
     setSummaryOpen,
-    summarize,
+    summarize: () => summarize(),
     openSummary,
     openVideo,
     openDroppedVideo,

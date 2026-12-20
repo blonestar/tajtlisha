@@ -31,6 +31,10 @@ import type { UpdateState } from './updates';
  * forwards exactly these. Keep in sync with TajtlishaApi below.
  */
 export const IPC_CHANNELS = {
+  editorRequest: 'editor:request',
+  editorReady: 'editor:ready',
+  editorConnected: 'editor:connected',
+  editorReply: 'editor:reply',
   settingsGet: 'settings:get',
   settingsUpdate: 'settings:update',
   settingsReset: 'settings:reset',
@@ -89,7 +93,18 @@ export type QuitReadyResult = {
   detail?: string;
 };
 
+export type EditorRequest = {
+  id: string;
+  command: import('./mcp').ToolRequest;
+  source?: ProjectSource;
+};
+
+export type EditorReply = { result: unknown } | { error: string };
+
 export type TajtlishaApi = {
+  editor: {
+    onRequest(handler: (request: EditorRequest) => Promise<unknown>, onConnected: (connected: boolean) => void): () => void;
+  };
   settings: {
     get(): Promise<AppSettings>;
     update(patch: Partial<AppSettings>): Promise<AppSettings>;

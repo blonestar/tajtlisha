@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useImperativeHandle, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import CircleAlert from 'lucide-react/dist/esm/icons/circle-alert.js';
 import X from 'lucide-react/dist/esm/icons/x.js';
@@ -32,7 +32,10 @@ import { findActiveCaption, isBlockingCaptionIssue, rowsNeedingTranslation } fro
 import { clampShiftAll, MIN_INSERT_ROOM_MS } from '../state/project-reducer';
 import type { ProjectStore } from '../state/useProjectStore';
 
+export type EditorPlayback = VideoPreviewHandle & { status: () => { atMs: number; playing: boolean } };
+
 export type EditorPageProps = {
+  playbackRef?: React.Ref<EditorPlayback>;
   store: ProjectStore;
   settings: AppSettings;
   workspace: Workspace;
@@ -43,14 +46,13 @@ export type EditorPageProps = {
   onOpenSettings: () => void;
 };
 
-const noop = (): void => undefined;
-
 /**
  * The clip workspace: AI steps and caption table on the left, preview, trim
  * and style on the right. Owns playback and the playhead, which the caption
  * actions read.
  */
 export function EditorPage({
+  playbackRef,
   store,
   settings,
   workspace,
@@ -65,6 +67,14 @@ export function EditorPage({
 
   const videoRef = useRef<VideoPreviewHandle>(null);
   const playhead = usePlayhead(project.trim.startMs);
+  const playing = useRef(false);
+  useImperativeHandle(playbackRef, () => ({
+    play: () => videoRef.current?.play(),
+    pause: () => videoRef.current?.pause(),
+    toggle: () => videoRef.current?.toggle(),
+    seek: (atMs) => videoRef.current?.seek(atMs),
+    status: () => ({ atMs: playhead.timeRef.current, playing: playing.current })
+  }), [playhead.timeRef]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [exact, setExact] = useState<ExactFrame | null>(null);
   const [exactBusy, setExactBusy] = useState(false);
@@ -349,7 +359,7 @@ export function EditorPage({
             activeWordIndex={activeWordIndex}
             watermark={settings.watermark}
             onTimeUpdate={playhead.report}
-            onPlayingChange={noop}
+            onPlayingChange={(value) => { playing.current = value; }}
             onPlaybackError={workspace.reportPlaybackError}
             exactFrame={exact}
             onRequestExactFrame={() => void requestExactFrame()}

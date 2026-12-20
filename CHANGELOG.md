@@ -6,6 +6,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+### Added
+- Local [MCP server](docs/mcp.md) for live editing, AI jobs, caption review, preview and export from a trusted desktop agent.
+
 ## [0.10.0] - 2026-10-29
 
 ### Added

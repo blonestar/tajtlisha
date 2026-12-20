@@ -1,7 +1,7 @@
-import { MAX_VIDEO_CONTEXT_CHARS } from '../../shared/ai-instructions';
-import { AppError } from '../../shared/errors';
-import { SUBTITLE_FONT_FAMILIES, WORD_HIGHLIGHT_MODES, type SubtitlePresetId, type SubtitleStyle } from '../../shared/types/style';
-import type { CaptionRow, CaptionWord, ProjectDocument, ProjectSource } from '../../shared/types/project';
+import { MAX_VIDEO_CONTEXT_CHARS } from './ai-instructions';
+import { AppError } from './errors';
+import { SUBTITLE_FONT_FAMILIES, WORD_HIGHLIGHT_MODES, type SubtitlePresetId, type SubtitleStyle } from './types/style';
+import type { CaptionRow, CaptionWord, ProjectDocument, ProjectSource } from './types/project';
 
 /** Project ids double as file names, so only this alphabet is allowed. */
 export const PROJECT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;

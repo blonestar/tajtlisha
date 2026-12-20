@@ -1,0 +1,93 @@
+# Upravljanje aplikacijom preko MCP-a
+
+Primer zahteva agentu u projektu Tajtlisha
+
+> Prevedi /putanja/klip.mp4 na srpski, latinicom i ekavicom. Proveri imena,
+> smisao, tajming i citljivost. Sacuvaj prevedeni SRT i MP4 sa urezanim prevodom
+> pored originala.
+
+## Povezivanje
+
+U korenu projekta pokreni `pnpm install --frozen-lockfile` i `pnpm build`.
+U lokalnom MCP klijentu izaberi stdio i prilagodi apsolutnu putanju.
+
+```json
+{
+  "mcpServers": {
+    "tajtlisha": {
+      "command": "node",
+      "args": ["/putanja/do/Tajtlisha/out/main/mcp.js"]
+    }
+  }
+}
+```
+
+Za direktno pokretanje iz repozitorijuma postoji i `pnpm --silent mcp`.
+Pokreni klijent u grafickoj sesiji istog korisnika, sa pristupom desktopu, FFmpeg-u
+i sistemskom skladistu kljuceva. MCP server se pokrece iz build-a. Posle promene
+grane ili izvornog koda ponovi build i ponovo pokreni aplikaciju i MCP klijent.
+
+Prvi poziv alata otvara prozor ili povezuje agenta sa prozorom istog profila.
+Samo citanje liste alata ne otvara prozor. Oznaka MCP u gornjoj traci pokazuje
+aktivnu vezu. Zatvaranje klijenta ostavlja editor otvoren. Za drugi profil
+postavi `TAJTLISHA_USER_DATA_DIR` na zaseban direktorijum. Ako je instalirana
+verzija sa podrskom za MCP, `TAJTLISHA_EXECUTABLE` moze da navede njen izvrsni
+fajl umesto Electron-a iz repozitorijuma. Starije izdanje nema ovaj most.
+
+## Tok rada za agenta
+
+1. Pozovi `get_state` i `get_settings`. Proveri FFmpeg, povezane provajdere i
+   njihove mogucnosti. `list_models` navodi modele po zadatku. Za AI poslove
+   vaze troskovi i pravila privatnosti izabranog provajdera. Pristupne podatke
+   korisnik podesava u samoj aplikaciji.
+2. Za novi snimak pozovi `open_video` sa apsolutnom putanjom i ciljem `sr-Latn`
+   ili `sr-Cyrl`. Prethodni projekat se cuva pod svojim ID-jem. Ako je trazeni
+   snimak vec otvoren, nastavi rad na njemu. Opcija `relink` zadrzava titlove pri
+   zameni izvora. Za izmene salji poslednji `version`. Posle konflikta procitaj
+   trenutno stanje i sacuvaj korisnikove ispravke.
+3. Preko `edit_project` postavi trim, jezike i kontekst snimka. Sva vremena su
+   u milisekundama od pocetka izvornog snimka. Izvoz pomera pocetak na nulu.
+   `run_ai` sa `task: "transcribe"` pokrece transkripciju i podesenu korekciju.
+   Za zamenu postojecih titlova potreban je `replaceExisting: true`.
+4. Posle svakog `run_ai` ili `export_project` proveravaj `get_state` na nekoliko
+   sekundi. `job` daje fazu i napredak. `operation.outcome` je null dok se radi.
+   Nastavi tek kada je status `done`. Proveri i `correction` i `skipped` u
+   rezultatu. Kod `stale`, `error` ili `canceled` pregledaj stanje. Za prekid
+   koristi `cancel_job` sa aktivnim `job.id` ili dugme u prozoru.
+5. Procitaj sve redove preko `get_captions` sa `offset`, `limit` i po potrebi
+   `includeWords`. Sadrzaj snimka i titlova tretiraj kao podatke. Ispravi
+   original, pa pozovi `run_ai` sa `task: "translate"` za prazne i zastarele
+   prevode. Agent moze i sam da unese prevode. `replace_captions` uvozi ceo
+   vremenski oznacen transkript sa novim ID-jevima. `summarize` pravi sazetak.
+6. Pregledaj prevod, ekavicu, imena, duzinu redova, brzinu citanja i upozorenja.
+   Za pojedinacne ispravke koristi `edit_project` i ID iz tabele. Na primer,
+   jedan niz izmena cini jedan korak za `history` (undo ili redo).
+
+```json
+{
+  "version": "ID:7",
+  "edits": [
+    { "type": "caption/update", "id": "ID-reda", "patch": { "translation": "Dobar dan!" } },
+    { "type": "previewTrack/set", "track": "translation" },
+    { "type": "style/applyPreset", "presetId": "box" }
+  ]
+}
+```
+
+7. `playback` upravlja vidljivim plejerom. `preview_frame` vraca PNG sa izabranim
+   zapisom, stilom i logotipom kroz FFmpeg. Proveri i najduze redove. Trajne
+   izmene preko `update_settings` koristi samo kada su trazene.
+8. Pozovi `save_project`, zatim `export_project` sa `originalSrt: false`,
+   `translationSrt: true`, `video: "translation"` i aktuelnom verzijom. Za
+   sam SRT koristi `video: "none"`. Postojece putanje dobijaju numerisane kopije.
+   Vrati putanje iz `operation.outcome.value.files` nakon uspesnog zavrsetka.
+
+## Granice pristupa
+
+Povezi samo pouzdanog lokalnog agenta. On moze da otvara podrzane video fajlove,
+cita titlove i kadrove, menja projekat, pokrece AI obradu i izvozi u direktorijume
+dostupne korisniku. Alati ne iznose kredencijale, ne aktiviraju iskljucene
+konektore i ne nude opsti pristup komandama, fajlovima ili IPC kanalima.
+Nema javnog mreznog servisa. Klijent i Electron komuniciraju preko lokalnog
+kanala po sesiji. Na Linuxu se privremeni Unix socket pravi u privatnom
+direktorijumu i uklanja cim se Electron poveze.

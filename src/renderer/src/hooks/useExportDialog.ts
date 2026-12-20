@@ -5,7 +5,7 @@ import type { ExportOutputs, ProjectExportResult } from '../../../shared/types/j
 import type { AppSettings } from '../../../shared/types/settings';
 import { blockingIssueCount } from '../state/selectors';
 import type { ProjectStore } from '../state/useProjectStore';
-import { captureJobContext, isContextCurrent, type JobRunner } from '../state/useJobRunner';
+import { captureJobContext, isContextCurrent, type JobRunner, type JobRunResult } from '../state/useJobRunner';
 import { appErrorKey, describeAppError } from '../utils/error-message';
 import { truncateDetail } from './jobOutcome';
 import {
@@ -42,6 +42,8 @@ export type ExportDialogModel = {
   result: ProjectExportResult | null;
   errorMessage: string | null;
   start: () => void;
+  runExport: (options: { outputFolder: string; baseName: string; outputs: ExportOutputs; includeLogo: boolean }) =>
+    Promise<JobRunResult<ProjectExportResult> | undefined>;
   showInFolder: (path: string) => void;
 };
 
@@ -100,10 +102,11 @@ export function useExportDialog({
     });
   }, [api]);
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (options?: Parameters<ExportDialogModel['runExport']>[0]) => {
+    const folder = options?.outputFolder ?? outputFolder;
     const current = projectRef.current;
     const source = current.source;
-    if (!api || !source || !outputFolder) return;
+    if (!api || !source || !folder) return;
 
     const context = captureJobContext(current);
     setResult(null);
@@ -114,8 +117,8 @@ export function useExportDialog({
         api.export.exportProject({
           jobId,
           inputPath: source.inputPath,
-          outputFolder,
-          baseName: baseName.trim(),
+          outputFolder: folder,
+          baseName: (options?.baseName ?? baseName).trim(),
           videoWidth: source.width,
           videoHeight: source.height,
           trim: current.trim,
@@ -123,9 +126,9 @@ export function useExportDialog({
           sourceLanguage: sourceLanguageCode(current),
           targetLanguage: current.targetLanguage,
           style: current.style,
-          watermark: { ...settingsRef.current.watermark, enabled: includeLogo },
-          outputs,
-          overwritePolicy: settingsRef.current.exportDefaults.overwritePolicy
+          watermark: { ...settingsRef.current.watermark, enabled: options?.includeLogo ?? includeLogo },
+          outputs: options?.outputs ?? outputs,
+          overwritePolicy: options ? 'create_copy' : settingsRef.current.exportDefaults.overwritePolicy
         }),
       { isStillValid: () => isContextCurrent(context, projectRef.current, { allowEditsSince: true }) }
     );
@@ -140,6 +143,7 @@ export function useExportDialog({
       const detail = truncateDetail(outcome.detail);
       setErrorMessage(detail ? `${t(appErrorKey(outcome.code))} (${detail})` : t(appErrorKey(outcome.code)));
     }
+    return outcome;
   }, [api, baseName, includeLogo, job, outputFolder, outputs, t]);
 
   const showInFolder = useCallback(
@@ -180,6 +184,7 @@ export function useExportDialog({
     result,
     errorMessage,
     start: () => void start(),
+    runExport: start,
     showInFolder
   };
 }

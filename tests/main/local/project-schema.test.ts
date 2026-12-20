@@ -1,6 +1,6 @@
 /* @vitest-environment node */
 import { describe, expect, it } from 'vitest';
-import { validateProjectDocument } from '../../../src/main/project/project-schema';
+import { validateProjectDocument } from '../../../src/shared/project-schema';
 import { DEFAULT_SUBTITLE_STYLE } from '../../../src/shared/subtitle-geometry';
 
 function validSource(): Record<string, unknown> {
