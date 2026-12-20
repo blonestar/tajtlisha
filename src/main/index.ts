@@ -29,6 +29,14 @@ import { bundledFontsDir } from './resources-path';
 import { SettingsStore } from './settings';
 import { createDefaultUpdateService, scheduleAutoChecks } from './updater';
 
+// Electron 31 can decode audio but send silence to PipeWire from its separate audio process.
+if (process.platform === 'linux') {
+  const disabled = app.commandLine.getSwitchValue('disable-features').split(',');
+  if (!disabled.includes('AudioServiceOutOfProcess')) {
+    app.commandLine.appendSwitch('disable-features', [...disabled, 'AudioServiceOutOfProcess'].filter(Boolean).join(','));
+  }
+}
+
 // A separate profile folder (used by the E2E tests so they never touch the
 // user's real projects, settings or API keys). Must run before anything reads
 // the userData path.

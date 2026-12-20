@@ -139,6 +139,12 @@ test('seeks an opened video and toggles playback with a click on the frame', asy
     'lavfi',
     '-i',
     'testsrc2=size=320x568:rate=30',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=440',
+    '-c:a',
+    'aac',
     '-t',
     '10',
     '-c:v',
@@ -178,7 +184,12 @@ test('seeks an opened video and toggles playback with a click on the frame', asy
     const currentTime = () => video.evaluate((element: HTMLVideoElement) => element.currentTime);
     await video.click({ force: true });
     await expect.poll(isPaused).toBe(false);
-    await page.waitForTimeout(1000);
+    await expect.poll(currentTime).toBeGreaterThan(6.5);
+    if (process.platform === 'linux') {
+      // The renderer can report audible playback even when the separate service outputs silence.
+      const services = await app.evaluate(({ app }) => app.getAppMetrics().map((metric) => metric.serviceName));
+      expect(services).not.toContain('audio.mojom.AudioService');
+    }
     await video.click({ force: true });
     await expect.poll(isPaused).toBe(true);
     const pausedAt = await currentTime();
