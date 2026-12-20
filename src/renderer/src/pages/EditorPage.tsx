@@ -1,3 +1,19 @@
+import List from 'lucide-react/dist/esm/icons/list.js';
+import Sparkles from 'lucide-react/dist/esm/icons/sparkles.js';
+import SlidersHorizontal from 'lucide-react/dist/esm/icons/sliders-horizontal.js';
+import Scissors from 'lucide-react/dist/esm/icons/scissors.js';
+import GitMerge from 'lucide-react/dist/esm/icons/git-merge.js';
+import Crop from 'lucide-react/dist/esm/icons/crop.js';
+import Repeat from 'lucide-react/dist/esm/icons/repeat.js';
+import ZoomIn from 'lucide-react/dist/esm/icons/zoom-in.js';
+import ZoomOut from 'lucide-react/dist/esm/icons/zoom-out.js';
+import Magnet from 'lucide-react/dist/esm/icons/magnet.js';
+import Maximize from 'lucide-react/dist/esm/icons/maximize.js';
+import Search from 'lucide-react/dist/esm/icons/search.js';
+import ListFilter from 'lucide-react/dist/esm/icons/list-filter.js';
+import { useWaveform } from '../components/preview/Waveform';
+import type { ActiveJob } from '../state/useJobRunner';
+import { ProcessingPanel } from '../components/workflow/ProcessingPanel';
 import type { ReactElement } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +23,11 @@ import type { TajtlishaApi } from '../../../shared/types/ipc';
 import { type CaptionRow, type PreviewTrack } from '../../../shared/types/project';
 import type { SubtitlePresetId, SubtitleStyle } from '../../../shared/types/style';
 import type { AppSettings } from '../../../shared/types/settings';
-import { activeWordIndex as litWordIndex, resolveWordHighlight, timeCaptionWords } from '../../../shared/word-highlight';
+import {
+  activeWordIndex as litWordIndex,
+  resolveWordHighlight,
+  timeCaptionWords
+} from '../../../shared/word-highlight';
 import { CaptionShiftBar } from '../components/captions/CaptionShiftBar';
 import { CaptionTable, type CaptionEdge, type CaptionPatch } from '../components/captions/CaptionTable';
 import { GeneratePanel } from '../components/workflow/GeneratePanel';
@@ -24,6 +44,7 @@ import type { Workspace } from '../hooks/useWorkspace';
 import {
   captionIssuesFor,
   captionLineLimit,
+  polishFor,
   staleCaptionIds,
   summaryTranscript,
   UNKNOWN_LANGUAGE
@@ -40,21 +61,16 @@ export type EditorPageProps = {
   busy: boolean;
   /** Whether the chosen export outputs read the translation (SRT or burned-in). */
   exportNeedsTranslation: boolean;
-  onOpenSettings: () => void;
+  onOpenSettings: (section?: 'connectors' | 'transcription' | 'translation') => void;
+  aiJob: ActiveJob | null;
 };
 
-const noop = (): void => undefined;
-
-/**
- * The clip workspace: AI steps and caption table on the left, preview, trim
- * and style on the right. Owns playback and the playhead, which the caption
- * actions read.
- */
 export function EditorPage({
   store,
   settings,
   workspace,
   busy,
+  aiJob,
   exportNeedsTranslation,
   onOpenSettings
 }: EditorPageProps): ReactElement {
@@ -70,14 +86,41 @@ export function EditorPage({
   const [exactBusy, setExactBusy] = useState(false);
   const exactRequestRef = useRef(0);
   const [localNotice, setLocalNotice] = useState<string | null>(null);
-  const [styleOpen, setStyleOpen] = useState(false);
+  const hasRows = project.captions.length > 0;
+  const [panel, setPanel] = useState<'captions' | 'ai' | 'style'>(hasRows ? 'captions' : 'ai');
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [snap, setSnap] = useState(false);
+  const [trimOpen, setTrimOpen] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [loopId, setLoopId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [review, setReview] = useState(false);
+  const [shift, setShift] = useState(false);
+  const preview = useRef<HTMLElement>(null);
+  const changeZoom = (step: number) => setZoom((value) => Math.max(1, Math.min(32, value * 2 ** step)));
+  useEffect(() => {
+    setPanel(hasRows ? 'captions' : 'ai');
+    setLoopId(null);
+    setSelectedId(null);
+    setQuery('');
+    setEditingId(null);
+    setReview(false);
+  }, [hasRows, project.transcription]);
+  useEffect(() => {
+    if (aiJob) setPanel('ai');
+    else if (workspace.jobResult?.kind === 'translate' && workspace.jobResult.status === 'done') setPanel('captions');
+  }, [aiJob?.id, workspace.jobResult]);
   const layout = useEditorLayout();
 
   const inputPath = source?.inputPath ?? null;
   // A missing file has no playable URL. The banner above the page asks for it.
   const visibleSource = sourceStatus === 'missing' ? null : source;
+  const peaks = useWaveform(visibleSource);
   const captionLimit = captionLineLimit(project, settings);
-  const requireTranslation = project.previewTrack === 'translation' || exportNeedsTranslation;
+  // Empty translations are expected while they are being generated.
+  const requireTranslation = aiJob?.kind !== 'translate' && (project.previewTrack === 'translation' || exportNeedsTranslation);
 
   const issues = useMemo(
     () => captionIssuesFor(project, settings, requireTranslation),
@@ -85,6 +128,40 @@ export function EditorPage({
   );
   const staleIds = useMemo(() => staleCaptionIds(issues), [issues]);
   const activeCaption = findActiveCaption(project.captions, playhead.timeMs) ?? null;
+  const focused = playing ? activeCaption : (project.captions.find((row) => row.id === selectedId) ?? activeCaption);
+  const loop = project.captions.find((row) => row.id === loopId);
+  // Keep the row mounted until the user leaves it, even after the first keystroke resolves an issue.
+  const matches = useMemo(
+    () =>
+      project.captions.filter(
+        (row) =>
+          row.id === editingId ||
+          ((!review || issues[row.id]?.length || !row.translation.trim()) &&
+            (!query || (row.original + ' ' + row.translation).toLowerCase().includes(query.toLowerCase())))
+      ),
+    [project.captions, review, query, issues, editingId]
+  );
+  // A merge always targets the next row in the project, even when the list is filtered.
+  const mergeableIds = useMemo(() => {
+    const visible = new Set(matches);
+    const ids = new Set<string>();
+    project.captions.forEach((row, index) => {
+      if (visible.has(row) && visible.has(project.captions[index + 1])) ids.add(row.id);
+    });
+    return ids;
+  }, [project.captions, matches]);
+  function replay(id: string) {
+    const row = project.captions.find((item) => item.id === id);
+    if (!row) return;
+    setLoopId(null);
+    closeExactFrame();
+    setSelectedId(id);
+    videoRef.current?.replay(row);
+  }
+  function selectCaption(id: string) {
+    setSelectedId(id);
+    if (id !== loopId) setLoopId(null);
+  }
   const captionText = activeCaption
     ? project.previewTrack === 'translation'
       ? activeCaption.translation
@@ -110,9 +187,10 @@ export function EditorPage({
   }, [inputPath, watermarkKey]);
 
   const { transcriptionProvider, textProvider, summaryProvider } = workspace;
-  const pendingTranslations = rowsNeedingTranslation(project).filter(
-    (id) => project.captions.find((caption) => caption.id === id)?.original.trim() !== ''
-  ).length;
+  const pendingTranslations = useMemo(() => {
+    const pending = new Set(rowsNeedingTranslation(project));
+    return project.captions.filter((row) => pending.has(row.id) && row.original.trim()).length;
+  }, [project]);
 
   // Playback and frame keys. Space pauses or plays; arrows step frames; J/K/L are the common editor keys.
   const seekBy = useCallback(
@@ -120,6 +198,7 @@ export function EditorPage({
       const handle = videoRef.current;
       if (!handle) return;
       handle.pause();
+      closeExactFrame();
       handle.seek(playhead.timeRef.current + deltaMs);
     },
     [playhead.timeRef]
@@ -137,6 +216,8 @@ export function EditorPage({
   ]);
 
   function seekTo(ms: number): void {
+    if (loop && (ms < loop.startMs || ms >= loop.endMs)) setLoopId(null);
+    closeExactFrame();
     videoRef.current?.seek(ms);
   }
 
@@ -219,6 +300,7 @@ export function EditorPage({
 
   const trimCaptions: TrimBarCaption[] = project.captions.map((caption) => ({
     id: caption.id,
+    text: caption[project.previewTrack] || caption.original,
     startMs: caption.startMs,
     endMs: caption.endMs,
     hasIssue: (issues[caption.id] ?? []).some((issue) => isBlockingCaptionIssue(issue.code))
@@ -227,44 +309,129 @@ export function EditorPage({
   // A detected language outside PROJECT_LANGUAGES is kept; the panel shows it as an extra option.
   const languageValue = (code: string | undefined): string => (!code || code === UNKNOWN_LANGUAGE ? 'auto' : code);
 
-  // Until the workspace is measured, the CSS fallback template applies.
-  const workspaceColumns = layout.measured
-    ? `${layout.captions.value}px ${SPLITTER_PX}px minmax(0, 1fr)`
-    : undefined;
-
+  const { timeline } = layout;
+  const tabs = [
+    ['captions', List],
+    ['ai', Sparkles],
+    ['style', SlidersHorizontal]
+  ] as const;
   return (
-    <div className="editor-workspace" ref={layout.workspaceRef} style={{ gridTemplateColumns: workspaceColumns }}>
-      <section className="editor-column editor-column-main" aria-label={t('shell.areas.captions')}>
-        <div className="editor-generate" data-step-target="generate" tabIndex={-1}>
-          <GeneratePanel
-            hasSource={source !== null}
-            hasAudio={source?.hasAudio ?? false}
-            transcriptionProvider={transcriptionProvider}
-            textProvider={textProvider}
-            summaryProvider={summaryProvider}
-            sourceLanguage={languageValue(project.sourceLanguage)}
-            targetLanguage={project.targetLanguage}
-            captionCount={project.captions.length}
-            rowsNeedingTranslation={pendingTranslations}
-            timingSource={project.transcription?.timingSource}
-            busy={busy}
-            onSourceLanguageChange={(code) =>
-              dispatch({ type: 'languages/set', sourceLanguage: code === 'auto' ? UNKNOWN_LANGUAGE : code })
-            }
-            onTargetLanguageChange={(code) => dispatch({ type: 'languages/set', targetLanguage: code })}
-            onTranscribe={workspace.requestTranscribe}
-            onTranslate={workspace.requestTranslate}
-            summaryEnabled={settings.summary.enabled}
-            summarizableRows={summaryTranscript(project).length}
-            hasSummary={workspace.summary !== null}
-            videoContext={project.videoContext ?? ''}
-            onVideoContextChange={(videoContext) => dispatch({ type: 'project/setVideoContext', videoContext })}
-            onSummarize={workspace.summarize}
-            onShowSummary={workspace.openSummary}
-            onOpenSettings={onOpenSettings}
-          />
+    <div
+      className="editor-workspace"
+      ref={layout.workspaceRef}
+      style={{
+        gridTemplateColumns: layout.measured ? `minmax(0, 1fr) ${SPLITTER_PX}px ${layout.captions.value}px` : undefined,
+        gridTemplateRows: `minmax(245px, 1fr) ${SPLITTER_PX}px ${trimOpen ? Math.max(222, timeline.value) : timeline.value}px`
+      }}
+    >
+      <section className="editor-column editor-video" ref={preview} aria-label={t('shell.areas.preview')}>
+        <div className="editor-preview-head">
+          {hasRows ? (
+            <div className="segmented" role="group" aria-label={t('shell.track.label')}>
+              {(['original', 'translation'] as const satisfies readonly PreviewTrack[]).map((track) => (
+                <button
+                  key={track}
+                  type="button"
+                  aria-pressed={project.previewTrack === track}
+                  onClick={() => dispatch({ type: 'previewTrack/set', track })}
+                >
+                  {track === 'original' ? t('shell.track.original') : t('shell.track.translation')}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <strong>{t('studio.preview')}</strong>
+          )}
+          {source && (
+            <span className="preview-resolution muted">
+              {source.width} &times; {source.height}
+            </span>
+          )}
+          <button
+            className="btn btn-icon btn-ghost"
+            aria-label={t('studio.fullscreen')}
+            onClick={() => {
+              if (document.fullscreenElement) void document.exitFullscreen();
+              else void preview.current?.requestFullscreen();
+            }}
+          >
+            <Maximize size={17} />
+          </button>
         </div>
 
+        <div className="editor-preview">
+          <VideoPreview
+            ref={videoRef}
+            source={visibleSource}
+            trim={project.trim}
+            captionText={captionText}
+            style={project.style}
+            activeWordIndex={activeWordIndex}
+            watermark={settings.watermark}
+            onTimeUpdate={(ms) => {
+              playhead.report(ms);
+              if (selectedId && focused && (ms < focused.startMs || ms >= focused.endMs)) setSelectedId(null);
+            }}
+            onPlayingChange={(value) => {
+              setPlaying(value);
+              if (value) setSelectedId(null);
+            }}
+            transportHost={host}
+            loopRange={loop}
+            loopButton={
+              <button
+                className="btn btn-icon btn-ghost"
+                aria-label={t('studio.loop')}
+                title={t('studio.loop')}
+                disabled={!focused && !loop}
+                aria-pressed={!!loop}
+                onClick={() => {
+                  if (loop) setLoopId(null);
+                  else if (focused) {
+                    setLoopId(focused.id);
+                    seekTo(focused.startMs);
+                    videoRef.current?.play();
+                  }
+                }}
+              >
+                <Repeat size={16} />
+              </button>
+            }
+            onPlaybackError={workspace.reportPlaybackError}
+            exactFrame={exact}
+            onRequestExactFrame={() => void requestExactFrame()}
+            onCloseExactFrame={closeExactFrame}
+            exactFrameBusy={exactBusy}
+            emptyState={visibleSource ? undefined : <p className="muted">{t('shell.source.missingPreview')}</p>}
+          />
+        </div>
+      </section>
+      <SplitHandle
+        orientation="vertical"
+        reverse
+        label={t('shell.layout.resizeColumns')}
+        value={layout.captions.value}
+        min={layout.captions.min}
+        max={layout.captions.max}
+        onValueChange={layout.captions.set}
+        onValueCommit={layout.captions.commit}
+        onReset={layout.captions.reset}
+      />
+
+      <section className="editor-column editor-column-main" aria-label={t('shell.areas.captions')}>
+        <div className="studio-tabs">
+          {tabs.map(([name, Icon]) => (
+            <button
+              key={name}
+              aria-pressed={(aiJob ? 'ai' : panel) === name}
+              disabled={name !== 'ai' && (!hasRows || !!aiJob)}
+              onClick={() => setPanel(name)}
+            >
+              <Icon size={17} />
+              {t('studio.' + name)}
+            </button>
+          ))}
+        </div>
         {localNotice && (
           <div className="message message-warning editor-notice" role="status">
             <CircleAlert aria-hidden="true" size={14} />
@@ -281,122 +448,208 @@ export function EditorPage({
           </div>
         )}
 
-        <div className="editor-captions" data-step-target="captions" tabIndex={-1}>
-          {project.captions.length > 0 && <CaptionShiftBar onShift={shiftAllCaptions} />}
-          <CaptionTable
-            captions={project.captions}
-            issues={issues}
-            staleIds={staleIds}
-            activeCaptionId={activeCaption?.id ?? null}
-            selectedCaptionId={selectedId}
-            maxCharsPerLine={captionLimit}
-            trimStartMs={project.trim.startMs}
-            showTranslation
-            originalLabel={t('shell.track.original')}
-            translationLabel={t('shell.track.translation')}
-            onSelect={setSelectedId}
-            onSeek={seekTo}
-            onUpdate={updateCaption}
-            onInsertAfter={insertAfter}
-            onSplit={splitCaption}
-            onMerge={(id) => dispatch({ type: 'caption/mergeWithNext', id })}
-            onDelete={deleteCaption}
-            onNudge={(id: string, deltaMs: number, edge: CaptionEdge) =>
-              dispatch({ type: 'caption/nudge', id, deltaMs, edge })
-            }
+        {aiJob ? (
+          <ProcessingPanel
+            job={aiJob}
+            combined={workspace.combined}
+            sourceLanguage={languageValue(project.sourceLanguage)}
+            targetLanguage={project.targetLanguage}
+            captionCount={project.captions.length}
+            polish={polishFor(settings) !== 'none'}
+            onCancel={workspace.cancelJob}
           />
-        </div>
-      </section>
-
-      <SplitHandle
-        orientation="vertical"
-        label={t('shell.layout.resizeColumns')}
-        value={layout.captions.value}
-        min={layout.captions.min}
-        max={layout.captions.max}
-        onValueChange={layout.captions.set}
-        onValueCommit={layout.captions.commit}
-        onReset={layout.captions.reset}
-      />
-
-      <section
-        className={styleOpen ? 'editor-column editor-column-side has-style-drawer' : 'editor-column editor-column-side'}
-        ref={layout.sideRef}
-        aria-label={t('shell.areas.preview')}
-      >
-        <div className="editor-preview-head">
-          <div className="segmented" role="group" aria-label={t('shell.track.label')}>
-            {(['original', 'translation'] as const satisfies readonly PreviewTrack[]).map((track) => (
-              <button
-                key={track}
-                type="button"
-                aria-pressed={project.previewTrack === track}
-                onClick={() => dispatch({ type: 'previewTrack/set', track })}
-              >
-                {track === 'original' ? t('shell.track.original') : t('shell.track.translation')}
+        ) : panel === 'ai' ? (
+          <GeneratePanel
+            hasSource={visibleSource !== null}
+            hasAudio={source?.hasAudio ?? false}
+            transcriptionProvider={transcriptionProvider}
+            textProvider={textProvider}
+            summaryProvider={summaryProvider}
+            sourceLanguage={languageValue(project.sourceLanguage)}
+            targetLanguage={project.targetLanguage}
+            captionCount={project.captions.length}
+            rowsNeedingTranslation={pendingTranslations}
+            timingSource={project.transcription?.timingSource}
+            busy={busy}
+            onSourceLanguageChange={(code) =>
+              dispatch({ type: 'languages/set', sourceLanguage: code === 'auto' ? UNKNOWN_LANGUAGE : code })
+            }
+            onTargetLanguageChange={(code) => dispatch({ type: 'languages/set', targetLanguage: code })}
+            connector={settings.aiConnector}
+            onTranscribe={() => workspace.requestTranscribe()}
+            onGenerate={() => workspace.requestTranscribe(true)}
+            onAdd={() => {
+              const atMs = Math.max(
+                project.trim.startMs,
+                Math.min(Math.round(playhead.timeRef.current), project.trim.endMs - MIN_INSERT_ROOM_MS)
+              );
+              dispatch({ type: 'caption/insert', atMs });
+              seekTo(atMs);
+            }}
+            onTranslate={workspace.requestTranslate}
+            summaryEnabled={settings.summary.enabled}
+            summarizableRows={summaryTranscript(project).length}
+            hasSummary={workspace.summary !== null}
+            videoContext={project.videoContext ?? ''}
+            onVideoContextChange={(videoContext) => dispatch({ type: 'project/setVideoContext', videoContext })}
+            onSummarize={workspace.summarize}
+            onShowSummary={workspace.openSummary}
+            onOpenSettings={onOpenSettings}
+          />
+        ) : panel === 'style' ? (
+          <StyleDrawer
+            open
+            style={project.style}
+            onChange={(patch: Partial<SubtitleStyle>) => dispatch({ type: 'style/set', patch })}
+            onApplyPreset={(presetId: SubtitlePresetId) => dispatch({ type: 'style/applyPreset', presetId })}
+          />
+        ) : (
+          <div
+            className="editor-captions"
+            onFocus={(event) => setEditingId(event.target.closest<HTMLElement>('[data-row-id]')?.dataset.rowId ?? null)}
+            onBlur={() => setEditingId(null)}
+          >
+            <div className="studio-tools">
+              <span>{t('captions.count', { count: project.captions.length })}</span>
+              <button className="btn btn-sm btn-ghost" aria-pressed={review} onClick={() => setReview(!review)}>
+                <ListFilter size={15} />
+                {t('studio.review')}
               </button>
-            ))}
+              <label>
+                <Search size={15} />
+                <input
+                  type="search"
+                  value={query}
+                  placeholder={t('studio.search')}
+                  aria-label={t('studio.search')}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </label>
+              <button
+                className="btn btn-icon btn-ghost"
+                aria-label={t('captions.shift.label')}
+                title={t('captions.shift.label')}
+                aria-pressed={shift}
+                onClick={() => setShift(!shift)}
+              >
+                <SlidersHorizontal size={15} />
+              </button>
+            </div>
+            {shift && <CaptionShiftBar onShift={shiftAllCaptions} />}
+            <CaptionTable
+              captions={matches}
+              mergeableIds={mergeableIds}
+              onReplay={replay}
+              emptyState={t('studio.noMatches')}
+              issues={issues}
+              staleIds={staleIds}
+              activeCaptionId={activeCaption?.id ?? null}
+              selectedCaptionId={selectedId}
+              maxCharsPerLine={captionLimit}
+              trimStartMs={project.trim.startMs}
+              showTranslation
+              originalLabel={t('shell.track.original')}
+              translationLabel={t('shell.track.translation')}
+              onSelect={selectCaption}
+              onSeek={seekTo}
+              onUpdate={updateCaption}
+              onInsertAfter={insertAfter}
+              onSplit={splitCaption}
+              onMerge={(id) => dispatch({ type: 'caption/mergeWithNext', id })}
+              onDelete={deleteCaption}
+              onNudge={(id: string, deltaMs: number, edge: CaptionEdge) =>
+                dispatch({ type: 'caption/nudge', id, deltaMs, edge })
+              }
+            />
+          </div>
+        )}
+      </section>
+      <SplitHandle
+        orientation="horizontal"
+        reverse
+        label={t('studio.resize')}
+        value={timeline.value}
+        min={timeline.min}
+        max={timeline.max}
+        onValueChange={timeline.set}
+        onValueCommit={timeline.commit}
+        onReset={timeline.reset}
+      />
+      <div className="editor-trim">
+        <div className="studio-controls">
+          <div className="studio-edit">
+            <button className="btn btn-ghost" disabled={!focused} onClick={() => focused && splitCaption(focused.id)}>
+              <Scissors size={16} />
+              {t('studio.split')}
+            </button>
+            <button
+              className="btn btn-ghost"
+              disabled={!focused || !mergeableIds.has(focused.id)}
+              onClick={() => focused && dispatch({ type: 'caption/mergeWithNext', id: focused.id })}
+            >
+              <GitMerge size={16} />
+              {t('studio.merge')}
+            </button>
+            <button className="btn btn-ghost" aria-pressed={trimOpen} onClick={() => setTrimOpen(!trimOpen)}>
+              <Crop size={16} />
+              {t('studio.trim')}
+            </button>
+          </div>
+          <div className="studio-player" ref={setHost} />
+          <div className="studio-zoom">
+            <button
+              className="btn btn-icon btn-ghost"
+              title={t('studio.snap')}
+              aria-label={t('studio.snap')}
+              aria-pressed={snap}
+              disabled={!peaks?.length}
+              onClick={() => setSnap(!snap)}
+            >
+              <Magnet size={17} />
+            </button>
+            <button
+              className="btn btn-icon btn-ghost"
+              aria-label={t('studio.out')}
+              disabled={zoom === 1}
+              onClick={() => changeZoom(-1)}
+            >
+              <ZoomOut size={17} />
+            </button>
+            <button
+              className="btn btn-icon btn-ghost"
+              aria-label={t('studio.in')}
+              disabled={zoom === 32}
+              onClick={() => changeZoom(1)}
+            >
+              <ZoomIn size={17} />
+            </button>
           </div>
         </div>
-
-        <div className="editor-preview" data-step-target="preview" tabIndex={-1}>
-          <VideoPreview
-            ref={videoRef}
-            source={visibleSource}
+        {source && (
+          <TrimBar
+            durationMs={source.durationMs}
             trim={project.trim}
-            captionText={captionText}
-            style={project.style}
-            activeWordIndex={activeWordIndex}
-            watermark={settings.watermark}
-            onTimeUpdate={playhead.report}
-            onPlayingChange={noop}
-            onPlaybackError={workspace.reportPlaybackError}
-            exactFrame={exact}
-            onRequestExactFrame={() => void requestExactFrame()}
-            onCloseExactFrame={closeExactFrame}
-            exactFrameBusy={exactBusy}
-            emptyState={visibleSource ? undefined : <p className="muted">{t('shell.source.missingPreview')}</p>}
-          />
-        </div>
-
-        <div className="editor-trim" data-step-target="trim" tabIndex={-1}>
-          {source && (
-            <TrimBar
-              durationMs={source.durationMs}
-              trim={project.trim}
-              currentTimeMs={playhead.timeMs}
-              captions={trimCaptions}
-              selectedCaptionId={selectedId}
-              onTrimChange={(range) => dispatch({ type: 'trim/set', startMs: range.startMs, endMs: range.endMs })}
-              onSeek={seekTo}
-              onSelectCaption={setSelectedId}
-            />
-          )}
-        </div>
-
-        {styleOpen && (
-          <SplitHandle
-            orientation="horizontal"
-            reverse
-            label={t('shell.layout.resizeStyle')}
-            value={layout.styleDrawer.value}
-            min={layout.styleDrawer.min}
-            max={layout.styleDrawer.max}
-            onValueChange={layout.styleDrawer.set}
-            onValueCommit={layout.styleDrawer.commit}
-            onReset={layout.styleDrawer.reset}
+            currentTimeMs={playhead.timeMs}
+            captions={trimCaptions}
+            selectedCaptionId={focused?.id}
+            peaks={visibleSource?.hasAudio ? peaks : undefined}
+            zoom={zoom}
+            onZoom={changeZoom}
+            trimming={trimOpen}
+            snapping={snap}
+            onReplay={replay}
+            onTiming={updateCaption}
+            onTrimChange={(range) => dispatch({ type: 'trim/set', startMs: range.startMs, endMs: range.endMs })}
+            onSeek={seekTo}
+            onSelectCaption={(id) => {
+              selectCaption(id);
+              setPanel('captions');
+              setReview(false);
+              setQuery('');
+            }}
           />
         )}
-
-        <StyleDrawer
-          open={styleOpen}
-          onOpenChange={setStyleOpen}
-          height={styleOpen ? layout.styleDrawer.value : undefined}
-          style={project.style}
-          onChange={(patch: Partial<SubtitleStyle>) => dispatch({ type: 'style/set', patch })}
-          onApplyPreset={(presetId: SubtitlePresetId) => dispatch({ type: 'style/applyPreset', presetId })}
-        />
-      </section>
+      </div>
     </div>
   );
 }

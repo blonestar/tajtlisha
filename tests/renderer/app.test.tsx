@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../../src/renderer/src/App';
 import { caption, makeProject, SOURCE } from './editor/fixtures';
@@ -8,8 +8,9 @@ function installApi(fake: FakeWindowApi): void {
   window.tajtlisha = fake.api;
 }
 
-/** The AI toolbar. Its buttons share names with the step indicator, so queries stay inside it. */
+/** Open the AI tab even when the project starts in review. */
 async function aiPanel(): Promise<HTMLElement> {
+  fireEvent.click(await screen.findByRole('button', { name: 'AI tools' }));
   return waitFor(() => {
     const panel = document.querySelector<HTMLElement>('.generate-panel');
     expect(panel).not.toBeNull();
@@ -35,6 +36,26 @@ describe('App shell', () => {
     expect(await screen.findByDisplayValue('Zdravo svima')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Danas idemo na more')).toBeInTheDocument();
     expect(document.querySelector('.topbar-clip')?.textContent).toBe('intro.mp4');
+  });
+
+  it('does not merge hidden rows or remove an edited search result until blur', async () => {
+    fake = createWindowApi({ project: makeProject({ captions: [
+      caption('one', 0, 2000, 'Match one'),
+      caption('hidden', 2000, 4000, 'Unrelated'),
+      caption('three', 4000, 6000, 'Match three')
+    ] }) });
+    installApi(fake);
+    render(<App />);
+    fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'match' } });
+    expect(screen.queryByDisplayValue('Unrelated')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Merge' })).toBeDisabled();
+    expect(screen.getAllByRole('button', { name: 'Merge with next caption' })[0]).toBeDisabled();
+    const field = screen.getByDisplayValue('Match one');
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'Revised' } });
+    expect(field).toBeInTheDocument();
+    fireEvent.blur(field);
+    expect(field).not.toBeInTheDocument();
   });
 
   it('keeps the project mounted while Settings is open', async () => {
@@ -130,6 +151,48 @@ describe('App shell', () => {
         maxLinesPerCaption: 2
       })
     );
+  });
+
+  it('translates the newly committed transcript with its detected language and returns to editing', async () => {
+    fake = createWindowApi({ project: makeProject({ captions: [], sourceLanguage: undefined }) });
+    installApi(fake);
+    fake.transcribe.mockResolvedValueOnce({
+      language: 'de', captions: [caption('new', 0, 2000, 'Guten Tag')], timingSource: 'word'
+    });
+    fake.translate.mockResolvedValueOnce({ translations: [{ id: 'new', text: 'Hello' }] });
+    render(<App />);
+    fireEvent.click(within(await aiPanel()).getByRole('button', { name: 'Transcribe and translate' }));
+    expect(await screen.findByDisplayValue('Hello')).toBeInTheDocument();
+    expect(fake.translate).toHaveBeenCalledWith(expect.objectContaining({
+      sourceLanguage: 'de', targetLanguage: 'en', captions: [{ id: 'new', text: 'Guten Tag' }]
+    }));
+    expect(screen.getByRole('button', { name: 'Captions' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keeps originals after cancellation of the translation phase', async () => {
+    fake = createWindowApi({ project: makeProject({ captions: [] }) });
+    installApi(fake);
+    fake.transcribe.mockResolvedValueOnce({
+      language: 'de', captions: [caption('new', 0, 2000, 'Guten Tag')], timingSource: 'word'
+    });
+    let rejectTranslation!: (reason: Error) => void;
+    fake.translate.mockImplementationOnce(() => new Promise((_, reject) => { rejectTranslation = reject; }));
+    render(<App />);
+    fireEvent.click(within(await aiPanel()).getByRole('button', { name: 'Transcribe and translate' }));
+    await waitFor(() => expect(fake.translate).toHaveBeenCalledTimes(1));
+    const { jobId } = fake.translate.mock.calls[0][0] as { jobId: string };
+    act(() => fake.emitProgress({ jobId, stage: 'translating', progress: 0.42 }));
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '42');
+    expect(screen.getByText('42%')).toBeInTheDocument();
+    expect(document.querySelector('.trim-caption.is-issue')).toBeNull();
+    expect(document.querySelector('.process-languages')).toHaveTextContent('GermanEnglish');
+    expect(document.querySelectorAll('.process-step.done')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(fake.cancel).toHaveBeenCalledWith(jobId);
+    rejectTranslation(new Error('[JOB_CANCELED]'));
+    await waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Captions' }));
+    expect(await screen.findByDisplayValue('Guten Tag')).toBeInTheDocument();
   });
 
   it('ignores a transcription that finished after the video was replaced', async () => {

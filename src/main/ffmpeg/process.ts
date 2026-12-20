@@ -10,6 +10,8 @@ export type RunProcessOptions = {
   timeoutMs?: number;
   /** Aborting kills the process and rejects with AppError('JOB_CANCELED'). */
   signal?: AbortSignal;
+  /** Consume binary output without retaining the stream. */
+  onBinary?: (chunk: Buffer) => void;
   /** Called for every complete stdout line (used for `ffmpeg -progress pipe:1`). */
   onStdoutLine?: (line: string) => void;
 };
@@ -54,6 +56,7 @@ export function runProcess(command: string, args: string[], options: RunProcessO
       : undefined;
 
     child.stdout.on('data', (chunk: Buffer) => {
+      if (options.onBinary) return options.onBinary(chunk);
       stdoutChunks.push(chunk);
       if (options.onStdoutLine) {
         pendingLine += chunk.toString('utf8');

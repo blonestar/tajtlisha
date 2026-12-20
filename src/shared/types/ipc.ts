@@ -47,6 +47,7 @@ export const IPC_CHANNELS = {
   projectLoadLast: 'project:loadLast',
   projectSave: 'project:save',
   projectCreatePreviewProxy: 'project:createPreviewProxy',
+  projectWaveform: 'project:waveform',
   projectRenderPreviewFrame: 'project:renderPreviewFrame',
 
   workflowTranscribe: 'workflow:transcribe',
@@ -129,6 +130,7 @@ export type TajtlishaApi = {
      * Renders one frame of the source at `atMs` with the exact export ASS
      * pipeline (pixel-accurate preview). Returns a PNG data URL.
      */
+    waveform(request: { jobId: string; inputPath: string }): Promise<Uint8Array>;
     renderPreviewFrame(request: {
       inputPath: string;
       atMs: number;

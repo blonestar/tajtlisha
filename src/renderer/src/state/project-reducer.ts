@@ -164,6 +164,7 @@ export function projectReducer(state: ProjectState, action: ProjectAction): Proj
       const next: ProjectDocument = { ...project, captions: sortCaptions(action.captions.map(normalizeCaptionTiming)) };
       if (action.sourceLanguage !== undefined) next.sourceLanguage = action.sourceLanguage;
       if (action.transcription !== undefined) next.transcription = action.transcription;
+      next.previewTrack = 'original';
       // The new captions were not produced by the last translation run.
       delete next.translationLanguage;
       return applyEdit(state, next);
@@ -193,7 +194,7 @@ export function projectReducer(state: ProjectState, action: ProjectAction): Proj
       const languageChanged = translationLanguage !== project.translationLanguage;
 
       if (!changed && !languageChanged) return state;
-      const next: ProjectDocument = { ...project, captions };
+      const next: ProjectDocument = { ...project, captions, previewTrack: translations.size ? 'translation' : project.previewTrack };
       if (translationLanguage === undefined) delete next.translationLanguage;
       else next.translationLanguage = translationLanguage;
       return applyEdit(state, next);
@@ -239,7 +240,11 @@ export function projectReducer(state: ProjectState, action: ProjectAction): Proj
         original: '',
         translation: ''
       };
-      return applyEdit(state, { ...project, captions: sortCaptions([...project.captions, caption]) });
+      return applyEdit(state, {
+        ...project,
+        previewTrack: project.captions.length ? project.previewTrack : 'original',
+        captions: sortCaptions([...project.captions, caption])
+      });
     }
 
     case 'caption/split': {

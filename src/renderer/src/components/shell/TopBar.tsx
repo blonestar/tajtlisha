@@ -140,7 +140,6 @@ export function TopBar({
         <button
           type="button"
           className="btn btn-primary"
-          data-step-target="export"
           title={exportDisabledReason ?? withShortcut(t('shell.top.export'), `${modifierKeys}+E`)}
           disabled={exportDisabled}
           onClick={onExport}

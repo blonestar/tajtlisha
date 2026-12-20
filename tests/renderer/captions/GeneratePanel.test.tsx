@@ -65,8 +65,8 @@ describe('GeneratePanel', () => {
 
     const button = screen.getByRole('button', { name: 'Transcribe' });
     expect(button).toBeEnabled();
-    expect(screen.getByText('OpenAI')).toBeTruthy();
-    expect(screen.getByText('Connected')).toBeTruthy();
+    expect(screen.getAllByText('OpenAI')).toHaveLength(2);
+    expect(screen.getAllByText('Connected')).toHaveLength(2);
 
     fireEvent.click(button);
     expect(onTranscribe).toHaveBeenCalledTimes(1);
@@ -90,7 +90,7 @@ describe('GeneratePanel', () => {
     const onOpenSettings = vi.fn();
     renderWithI18n(<GeneratePanel {...props({ transcriptionProvider: null, textProvider: null, onOpenSettings })} />);
 
-    expect(screen.getByText('No AI provider selected')).toBeTruthy();
+    expect(screen.getAllByText('No AI provider selected')).toHaveLength(2);
     expect(screen.getByText('Choose an AI provider in Settings')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Open Settings' }));
@@ -111,7 +111,7 @@ describe('GeneratePanel', () => {
       />
     );
 
-    expect(screen.getByText('Not connected')).toBeTruthy();
+    expect(screen.getAllByText('Not connected')).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Transcribe again' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Translate 2 rows' })).toBeDisabled();
     expect(screen.getAllByText('Connect OpenAI in Settings first')).toHaveLength(2);
@@ -407,16 +407,16 @@ describe('GeneratePanel per-task providers', () => {
   it('shows the translation provider next to the transcription provider when they differ', () => {
     renderWithI18n(<GeneratePanel {...props({ textProvider: codexCli, captionCount: 1, rowsNeedingTranslation: 1 })} />);
 
-    expect(screen.getByText('Translation: Codex CLI (local)')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Translation.*Codex CLI/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Transcribe again' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Translate 1 rows' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Open Settings' })).not.toBeInTheDocument();
   });
 
-  it('hides the translation provider when it is the transcription provider', () => {
+  it('keeps both model selectors when the provider is shared', () => {
     renderWithI18n(<GeneratePanel {...props()} />);
 
-    expect(screen.queryByText(/^Translation:/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Translation.*OpenAI/ })).toBeEnabled();
   });
 
   it('names the translation provider when translation is blocked, and keeps transcription usable', () => {

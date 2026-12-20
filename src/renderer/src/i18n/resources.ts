@@ -5,6 +5,33 @@ import { shellStrings } from './strings/shell';
 const baseResources = {
   en: {
     translation: {
+      studio: {
+        captions: 'Captions',
+        ai: 'AI tools',
+        style: 'Style',
+        generate: 'Generate subtitles',
+        processing: 'Processing subtitles',
+        both: 'Transcribe and translate',
+        add: 'Add first caption',
+        preview: 'Video preview',
+        fullscreen: 'Full screen',
+        loop: 'Loop caption',
+        review: 'To review',
+        search: 'Search',
+        noMatches: 'No matching captions',
+        resize: 'Resize timeline',
+        split: 'Split',
+        merge: 'Merge',
+        trim: 'Trim',
+        snap: 'Snap to audio boundaries',
+        out: 'Zoom out',
+        in: 'Zoom in',
+        replay: 'Replay caption',
+        volume: 'Volume',
+        mute: 'Mute',
+        wave: 'Audio waveform',
+        noWave: 'Waveform unavailable'
+      },
       app: {
         name: 'Tajtlisha',
         tagline: 'Subtitle workspace for short video clips'
@@ -269,6 +296,33 @@ const baseResources = {
   },
   'sr-Latn': {
     translation: {
+      studio: {
+        captions: 'Titlovi',
+        ai: 'AI alati',
+        style: 'Stil',
+        generate: 'Generisanje titlova',
+        processing: 'Obrada titlova',
+        both: 'Transkribuj i prevedi',
+        add: 'Dodaj prvi titl',
+        preview: 'Pregled videa',
+        fullscreen: 'Ceo ekran',
+        loop: 'Ponavljaj titl',
+        review: 'Za proveru',
+        search: 'Pretraži',
+        noMatches: 'Nema odgovarajućih titlova',
+        resize: 'Promeni visinu vremenske linije',
+        split: 'Podeli',
+        merge: 'Spoji',
+        trim: 'Skrati',
+        snap: 'Poravnaj sa granicama zvuka',
+        out: 'Umanji',
+        in: 'Uvećaj',
+        replay: 'Ponovi titl',
+        volume: 'Jačina zvuka',
+        mute: 'Isključi zvuk',
+        wave: 'Talasni prikaz zvuka',
+        noWave: 'Talasni prikaz nije dostupan'
+      },
       app: {
         name: 'Tajtlisha',
         tagline: 'Radni prostor za titlove kratkih video klipova'
@@ -534,6 +588,33 @@ const baseResources = {
   },
   'sr-Cyrl': {
     translation: {
+      studio: {
+        captions: 'Титлови',
+        ai: 'AI алати',
+        style: 'Стил',
+        generate: 'Генерисање титлова',
+        processing: 'Обрада титлова',
+        both: 'Транскрибуј и преведи',
+        add: 'Додај први титл',
+        preview: 'Преглед видеа',
+        fullscreen: 'Цео екран',
+        loop: 'Понављај титл',
+        review: 'За проверу',
+        search: 'Претражи',
+        noMatches: 'Нема одговарајућих титлова',
+        resize: 'Промени висину временске линије',
+        split: 'Подели',
+        merge: 'Споји',
+        trim: 'Скрати',
+        snap: 'Поравнај са границама звука',
+        out: 'Умањи',
+        in: 'Увећај',
+        replay: 'Понови титл',
+        volume: 'Јачина звука',
+        mute: 'Искључи звук',
+        wave: 'Таласни приказ звука',
+        noWave: 'Таласни приказ није доступан'
+      },
       app: {
         name: 'Тајтлиша',
         tagline: 'Радни простор за титлове кратких видео клипова'

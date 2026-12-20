@@ -6,6 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+### Added
+- Transcribe and translate a clip in one action. The AI panel shows progress for each step and keeps the transcript if you cancel translation.
+- Move and resize captions on a full-width audio waveform. Zoom in, snap to audio boundaries, replay a caption or loop it while fine-tuning the timing.
+- Search both languages and filter the caption list to rows that need review.
+
+### Changed
+- The editor places the video on the left and Captions, AI tools and Style on the right. Playback and trimming controls span the workspace below both panels.
+- New clips open in AI tools. After processing, the editor shows the original and translation together for each caption.
+
 ## [0.10.0] - 2026-10-29
 
 ### Added

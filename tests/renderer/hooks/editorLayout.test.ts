@@ -4,18 +4,18 @@ import {
   EDITOR_LAYOUT_STORAGE_KEY,
   MIN_CAPTIONS_PX,
   MIN_PREVIEW_PX,
-  MIN_STYLE_DRAWER_PX,
+  MIN_TIMELINE_PX,
   MIN_VIDEO_AREA_PX,
   SPLITTER_PX,
   captionsFractionFor,
   captionsWidthBounds,
   captionsWidthPx,
-  clampStyleDrawerPx,
+  clampTimelinePx,
   loadEditorLayout,
   parseEditorLayout,
   saveEditorLayout,
-  styleDrawerBounds,
-  styleDrawerPx
+  timelineBounds,
+  timelinePx
 } from '../../../src/renderer/src/hooks/editorLayout';
 
 function memoryStorage(initial?: string) {
@@ -73,26 +73,26 @@ describe('captions width', () => {
   });
 });
 
-describe('style drawer height', () => {
-  it('defaults to 40% of the column height when no size is stored', () => {
-    expect(styleDrawerPx(null, 1000)).toBe(400);
+describe('timeline height', () => {
+  it('defaults to 32% of the column height when no size is stored', () => {
+    expect(timelinePx(null, 1000)).toBe(320);
   });
 
   it('keeps the video area above the splitter at its minimum', () => {
-    const bounds = styleDrawerBounds(1000);
+    const bounds = timelineBounds(1000);
     expect(bounds.max).toBe(1000 - MIN_VIDEO_AREA_PX - SPLITTER_PX);
-    expect(styleDrawerPx(5000, 1000)).toBe(bounds.max);
-    expect(clampStyleDrawerPx(500, 600)).toBe(600 - MIN_VIDEO_AREA_PX - SPLITTER_PX);
+    expect(timelinePx(5000, 1000)).toBe(bounds.max);
+    expect(clampTimelinePx(500, 600)).toBe(600 - MIN_VIDEO_AREA_PX - SPLITTER_PX);
   });
 
-  it('keeps the drawer at its minimum when there is room for it', () => {
-    expect(styleDrawerPx(10, 1000)).toBe(MIN_STYLE_DRAWER_PX);
+  it('keeps the timeline at its minimum when there is room for it', () => {
+    expect(timelinePx(10, 1000)).toBe(MIN_TIMELINE_PX);
   });
 
-  it('keeps the drawer minimum in a short column (the column scrolls instead)', () => {
-    expect(250 - MIN_VIDEO_AREA_PX - SPLITTER_PX).toBeLessThan(MIN_STYLE_DRAWER_PX);
-    expect(styleDrawerBounds(250)).toEqual({ min: MIN_STYLE_DRAWER_PX, max: MIN_STYLE_DRAWER_PX });
-    expect(styleDrawerPx(null, 250)).toBe(MIN_STYLE_DRAWER_PX);
+  it('keeps the timeline minimum in a short column (the column scrolls instead)', () => {
+    expect(250 - MIN_VIDEO_AREA_PX - SPLITTER_PX).toBeLessThan(MIN_TIMELINE_PX);
+    expect(timelineBounds(250)).toEqual({ min: MIN_TIMELINE_PX, max: MIN_TIMELINE_PX });
+    expect(timelinePx(null, 250)).toBe(MIN_TIMELINE_PX);
   });
 });
 
@@ -103,8 +103,8 @@ describe('stored editor layout', () => {
   });
 
   it('keeps valid values', () => {
-    const raw = JSON.stringify({ captionsFraction: 0.4, styleDrawerPx: 320 });
-    expect(parseEditorLayout(raw)).toEqual({ captionsFraction: 0.4, styleDrawerPx: 320 });
+    const raw = JSON.stringify({ captionsFraction: 0.4, timelinePx: 320 });
+    expect(parseEditorLayout(raw)).toEqual({ captionsFraction: 0.4, timelinePx: 320 });
   });
 
   it.each([
@@ -112,27 +112,27 @@ describe('stored editor layout', () => {
     ['an array', '[1, 2]'],
     ['a string', '"layout"'],
     ['null', 'null'],
-    ['a wrong type', '{"captionsFraction":"0.7","styleDrawerPx":"300"}'],
-    ['an out-of-range fraction', '{"captionsFraction":1.5,"styleDrawerPx":null}'],
-    ['a negative drawer height', '{"captionsFraction":0.5,"styleDrawerPx":-3}'],
-    ['a drawer height above the sanity cap', '{"captionsFraction":0.5,"styleDrawerPx":1e9}'],
-    ['a non-finite value', '{"captionsFraction":1e999,"styleDrawerPx":300}']
+    ['a wrong type', '{"captionsFraction":"0.7","timelinePx":"300"}'],
+    ['an out-of-range fraction', '{"captionsFraction":1.5,"timelinePx":null}'],
+    ['a negative timeline height', '{"captionsFraction":0.5,"timelinePx":-3}'],
+    ['a timeline height above the sanity cap', '{"captionsFraction":0.5,"timelinePx":1e9}'],
+    ['a non-finite value', '{"captionsFraction":1e999,"timelinePx":300}']
   ])('falls back per field for %s', (_label, raw) => {
     const parsed = parseEditorLayout(raw);
     expect(Number.isFinite(parsed.captionsFraction)).toBe(true);
     expect(parsed.captionsFraction).toBeGreaterThanOrEqual(0);
     expect(parsed.captionsFraction).toBeLessThanOrEqual(1);
-    expect(parsed.styleDrawerPx === null || parsed.styleDrawerPx > 0).toBe(true);
+    expect(parsed.timelinePx === null || parsed.timelinePx > 0).toBe(true);
   });
 
   it('replaces only the bad field', () => {
-    expect(parseEditorLayout('{"captionsFraction":2,"styleDrawerPx":280}')).toEqual({
+    expect(parseEditorLayout('{"captionsFraction":2,"timelinePx":280}')).toEqual({
       captionsFraction: DEFAULT_EDITOR_LAYOUT.captionsFraction,
-      styleDrawerPx: 280
+      timelinePx: 280
     });
-    expect(parseEditorLayout('{"captionsFraction":0.5,"styleDrawerPx":"tall"}')).toEqual({
+    expect(parseEditorLayout('{"captionsFraction":0.5,"timelinePx":"tall"}')).toEqual({
       captionsFraction: 0.5,
-      styleDrawerPx: null
+      timelinePx: null
     });
   });
 
@@ -149,19 +149,19 @@ describe('stored editor layout', () => {
 
   it('writes only the two layout fields under the versioned key', () => {
     const storage = memoryStorage();
-    saveEditorLayout(storage, { captionsFraction: 0.5, styleDrawerPx: null });
+    saveEditorLayout(storage, { captionsFraction: 0.5, timelinePx: null });
 
     expect(storage.setItem).toHaveBeenCalledWith(EDITOR_LAYOUT_STORAGE_KEY, expect.any(String));
     expect(JSON.parse(storage.values.get(EDITOR_LAYOUT_STORAGE_KEY) ?? 'null')).toEqual({
       captionsFraction: 0.5,
-      styleDrawerPx: null
+      timelinePx: null
     });
   });
 
   it('round-trips a saved layout', () => {
     const storage = memoryStorage();
-    saveEditorLayout(storage, { captionsFraction: 0.61, styleDrawerPx: 355 });
-    expect(loadEditorLayout(storage)).toEqual({ captionsFraction: 0.61, styleDrawerPx: 355 });
+    saveEditorLayout(storage, { captionsFraction: 0.61, timelinePx: 355 });
+    expect(loadEditorLayout(storage)).toEqual({ captionsFraction: 0.61, timelinePx: 355 });
   });
 
   it('ignores a failing write', () => {

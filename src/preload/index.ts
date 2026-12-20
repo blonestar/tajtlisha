@@ -42,6 +42,7 @@ const api: TajtlishaApi = {
     loadLast: () => ipcRenderer.invoke(C.projectLoadLast),
     save: (project) => ipcRenderer.invoke(C.projectSave, project),
     createPreviewProxy: (request) => ipcRenderer.invoke(C.projectCreatePreviewProxy, request),
+    waveform: (request) => ipcRenderer.invoke(C.projectWaveform, request),
     renderPreviewFrame: (request) => ipcRenderer.invoke(C.projectRenderPreviewFrame, request)
   },
   workflow: {

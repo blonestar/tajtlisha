@@ -271,3 +271,37 @@
   font-size: var(--text-xs);
   margin-left: calc(-1 * var(--space-1));
 }
+
+/* The inspector keeps both languages in one reading column. */
+.editor-captions .caption-table, .editor-captions tbody { display: block; }
+.editor-captions thead, .editor-captions .caption-col-index { display: none; }
+.editor-captions .caption-row {
+  display: grid;
+  grid-template-columns: 138px minmax(0, 1fr) 62px;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  padding: 9px 6px;
+}
+.editor-captions .caption-row td {
+  width: auto;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.editor-captions .caption-col-time, .editor-captions .caption-col-actions { grid-row: 1/3; }
+.editor-captions .caption-col-actions { grid-column: 3; justify-self: center; }
+.editor-captions .caption-col-text { grid-column: 2; }
+.editor-captions .caption-row:hover { background: var(--surface-1); }
+.editor-captions .caption-row.is-active {
+  box-shadow: inset 4px 0 var(--accent);
+  background: var(--accent-soft);
+}
+.editor-captions .caption-row.is-selected:not(.is-active) { background: var(--surface-2); }
+.editor-captions .caption-text { display: block; padding: 2px 6px; color: var(--text-muted); }
+.editor-captions .caption-text[data-column=translation] { color: var(--text); font-size: 16px; font-weight: 700; }
+.editor-captions .caption-time-input { width: 86px; }
+.editor-captions .caption-time-field .btn-icon.btn-sm { width: 21px; }
+.editor-captions .replay { display: flex; margin: auto; height: 23px; }
+.editor-captions .caption-row:not(.is-active) .replay:not(:focus) { opacity: .5; }
+.editor-captions .btn-icon.btn-sm { padding: 0; }

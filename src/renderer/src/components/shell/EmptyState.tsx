@@ -64,7 +64,6 @@ export function EmptyState({ onOpenVideo, ffmpeg }: EmptyStateProps): ReactEleme
         <button
           type="button"
           className="btn btn-primary btn-lg empty-open"
-          data-step-target="import"
           title={withShortcut(t('shell.top.openVideo'), 'Ctrl+O')}
           onClick={onOpenVideo}
         >
