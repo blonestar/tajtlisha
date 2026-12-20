@@ -114,7 +114,7 @@ export function EditorPage({
     (id) => project.captions.find((caption) => caption.id === id)?.original.trim() !== ''
   ).length;
 
-  // Playback and frame keys. Space pauses or plays; arrows step frames; J/K/L are the common editor keys.
+  // Playback and frame keys. Space pauses or plays; arrows step frames; J/K/L are the common editor keys; M mutes.
   const seekBy = useCallback(
     (deltaMs: number) => {
       const handle = videoRef.current;
@@ -133,7 +133,8 @@ export function EditorPage({
     { key: 'ArrowLeft', shift: true, handler: () => seekBy(-1000) },
     { key: 'ArrowRight', shift: true, handler: () => seekBy(1000) },
     { key: 'j', handler: () => seekBy(-1000) },
-    { key: 'l', handler: () => seekBy(1000) }
+    { key: 'l', handler: () => seekBy(1000) },
+    { key: 'm', handler: () => videoRef.current?.toggleMute() }
   ]);
 
   function seekTo(ms: number): void {

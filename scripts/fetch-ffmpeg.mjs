@@ -21,8 +21,8 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
-const RELEASE_TAG = 'autobuild-2026-10-21-13-06';
-const FFMPEG_VERSION = 'N-127900-ge2798d5cad';
+const RELEASE_TAG = 'autobuild-2026-11-30-12-45';
+const FFMPEG_VERSION = 'N-129410-g7deb6639f9';
 const RELEASE_PAGE = `https://github.com/BtbN/FFmpeg-Builds/releases/tag/${RELEASE_TAG}`;
 const DOWNLOAD_BASE = `https://github.com/BtbN/FFmpeg-Builds/releases/download/${RELEASE_TAG}`;
 
@@ -33,8 +33,8 @@ const TARGETS = {
     host: 'linux',
     archive: {
       name: `ffmpeg-${FFMPEG_VERSION}-linux64-gpl-shared.tar.xz`,
-      sha256: 'c343da6c5cf4c2c79cd1656fcd87c0abcfda958456bb3e0addc491175e040996',
-      size: 72228328
+      sha256: 'c34bda5c041442856f393e67cf437f892cc753e16f64391b274a606447c2a54d',
+      size: 55032052
     },
     executables: ['ffmpeg', 'ffprobe']
   },
@@ -42,8 +42,8 @@ const TARGETS = {
     host: 'win32',
     archive: {
       name: `ffmpeg-${FFMPEG_VERSION}-win64-gpl-shared.zip`,
-      sha256: 'f5c781cc906fe80123934cae933e006130cef0e86a384c50c7c26a9c75397ac4',
-      size: 91437143
+      sha256: '0cad1b18be7c4b2f33bca6f64d2218259a04758fce08b0f7ca590b128176000e',
+      size: 92527455
     },
     executables: ['ffmpeg.exe', 'ffprobe.exe']
   }
@@ -103,14 +103,10 @@ async function downloadArchive(archive, destination) {
 }
 
 function extractArchive(archive, destination) {
-  const quote = (value) => `'${value.replace(/'/g, "''")}'`;
   const result = archive.endsWith('.zip')
     ? process.platform === 'win32'
-      ? spawnSync(
-          'powershell.exe',
-          ['-NoProfile', '-NonInteractive', '-Command', `Expand-Archive -LiteralPath ${quote(archive)} -DestinationPath ${quote(destination)} -Force`],
-          { stdio: 'inherit' }
-        )
+      // Windows ships bsdtar with ZIP support. Avoid picking up Git's GNU tar on PATH.
+      ? spawnSync(path.join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-xf', archive, '-C', destination], { stdio: 'inherit' })
       : spawnSync('unzip', ['-q', archive, '-d', destination], { stdio: 'inherit' })
     : spawnSync('tar', ['-xJf', archive, '-C', destination], { stdio: 'inherit' });
 
@@ -217,7 +213,7 @@ function writeSourceNotice(target, destinationDir) {
       `Archive:  ${DOWNLOAD_BASE}/${target.archive.name}`,
       `          sha256 ${target.archive.sha256}`,
       'Build recipe: https://github.com/BtbN/FFmpeg-Builds',
-      'FFmpeg source: https://git.ffmpeg.org/ffmpeg.git (commit ge2798d5cad, from the version string above)',
+      `FFmpeg source: https://git.ffmpeg.org/ffmpeg.git (commit ${FFMPEG_VERSION.split('-g')[1]})`,
       '              tarballs: https://ffmpeg.org/releases/',
       '',
       'License: GPL-3.0-or-later build (configured with --enable-gpl --enable-version3). The full license',
@@ -245,7 +241,8 @@ async function fetchTarget(key) {
   const workDir = await mkdtemp(path.join(tmpdir(), 'tajtlisha-ffmpeg-'));
   try {
     extractArchive(archivePath, workDir);
-    const [topDir] = readdirSync(workDir).filter((name) => statSync(path.join(workDir, name)).isDirectory());
+    const topDir = readdirSync(workDir).find((name) => statSync(path.join(workDir, name)).isDirectory());
+    if (!topDir) throw new Error(`No directory found after extracting ${target.archive.name}`);
     const sourceDir = path.join(workDir, topDir);
 
     rmSync(destinationDir, { recursive: true, force: true });

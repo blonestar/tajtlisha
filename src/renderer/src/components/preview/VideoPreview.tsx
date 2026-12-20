@@ -9,11 +9,15 @@ import {
   type ReactNode
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import * as Slider from '@radix-ui/react-slider';
 import Frame from 'lucide-react/dist/esm/icons/frame.js';
 import Pause from 'lucide-react/dist/esm/icons/pause.js';
 import Play from 'lucide-react/dist/esm/icons/play.js';
 import StepBack from 'lucide-react/dist/esm/icons/step-back.js';
 import StepForward from 'lucide-react/dist/esm/icons/step-forward.js';
+import Volume1 from 'lucide-react/dist/esm/icons/volume-1.js';
+import Volume2 from 'lucide-react/dist/esm/icons/volume-2.js';
+import VolumeX from 'lucide-react/dist/esm/icons/volume-x.js';
 import X from 'lucide-react/dist/esm/icons/x.js';
 import type { ProjectSource, TrimRange } from '../../../../shared/types/project';
 import type { SubtitleStyle } from '../../../../shared/types/style';
@@ -22,6 +26,15 @@ import { formatTimecode } from '../../utils/time';
 import { SubtitleOverlay } from './SubtitleOverlay';
 import { WatermarkOverlay } from './WatermarkOverlay';
 import { clampToTrim, fitFrame, nextTimeOnPlay, reachedTrimEnd, stepTime } from './playback';
+import {
+  browserStorage,
+  isSilent,
+  loadPreviewAudio,
+  savePreviewAudio,
+  toggleMute,
+  withVolume,
+  type PreviewAudio
+} from './previewAudio';
 import './preview.css';
 
 export type VideoPreviewHandle = {
@@ -30,6 +43,7 @@ export type VideoPreviewHandle = {
   toggle: () => void;
   /** Seeks to a source-absolute time. Clamped to the trim range. */
   seek: (ms: number) => void;
+  toggleMute: () => void;
 };
 
 export type ExactFrame = {
@@ -88,6 +102,7 @@ export const VideoPreview = forwardRef<VideoPreviewHandle, VideoPreviewProps>(fu
   const [stageSize, setStageSize] = useState<StageSize>({ width: 0, height: 0 });
   const [playing, setPlaying] = useState(false);
   const [currentMs, setCurrentMs] = useState(trim.startMs);
+  const [audio, setAudio] = useState<PreviewAudio>(() => loadPreviewAudio(browserStorage()));
 
   // Callbacks read the latest props so the rAF loop and the imperative handle stay stable.
   const latest = useRef(props);
@@ -146,7 +161,23 @@ export const VideoPreview = forwardRef<VideoPreviewHandle, VideoPreviewProps>(fu
     seekTo(stepTime(from, frames, trim));
   };
 
-  useImperativeHandle(ref, () => ({ play, pause, toggle, seek: seekTo }), [play, pause, toggle, seekTo]);
+  const updateAudio = useCallback((change: (current: PreviewAudio) => PreviewAudio) => {
+    setAudio((current) => {
+      const next = change(current);
+      savePreviewAudio(browserStorage(), next);
+      return next;
+    });
+  }, []);
+
+  const toggleAudioMute = useCallback(() => updateAudio(toggleMute), [updateAudio]);
+
+  useImperativeHandle(ref, () => ({ play, pause, toggle, seek: seekTo, toggleMute: toggleAudioMute }), [
+    play,
+    pause,
+    toggle,
+    seekTo,
+    toggleAudioMute
+  ]);
 
   // Time reporting while playing, and the trim end/start guard.
   useEffect(() => {
@@ -200,6 +231,14 @@ export const VideoPreview = forwardRef<VideoPreviewHandle, VideoPreviewProps>(fu
   }, [exactFrame, pause]);
 
   const hasSource = source !== null;
+  // The element is created with the first source, so it gets the stored level once it exists.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.volume = audio.volume;
+    video.muted = audio.muted;
+  }, [audio, hasSource]);
+
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return undefined;
@@ -230,6 +269,9 @@ export const VideoPreview = forwardRef<VideoPreviewHandle, VideoPreviewProps>(fu
   const frame = fitFrame(stageSize.width, stageSize.height, aspectRatio);
   const trimLengthMs = Math.max(0, trim.endMs - trim.startMs);
   const relativeMs = Math.min(trimLengthMs, Math.max(0, currentMs - trim.startMs));
+  const silent = isSilent(audio);
+  const muteLabel = silent ? t('preview.unmute') : t('preview.mute');
+  const VolumeIcon = silent ? VolumeX : audio.volume < 0.5 ? Volume1 : Volume2;
 
   return (
     <div className="video-preview">
@@ -311,6 +353,31 @@ export const VideoPreview = forwardRef<VideoPreviewHandle, VideoPreviewProps>(fu
         >
           <StepForward size={16} />
         </button>
+        <div className="video-preview-volume">
+          <button
+            type="button"
+            className="btn btn-icon btn-ghost"
+            aria-label={muteLabel}
+            aria-pressed={silent}
+            title={source.hasAudio ? `${muteLabel} (M)` : t('preview.noAudio')}
+            onClick={toggleAudioMute}
+          >
+            <VolumeIcon size={16} />
+          </button>
+          <Slider.Root
+            className="slider video-preview-volume-slider"
+            min={0}
+            max={100}
+            step={1}
+            value={[silent ? 0 : Math.round(audio.volume * 100)]}
+            onValueChange={([value]) => updateAudio((current) => withVolume(current, value / 100))}
+          >
+            <Slider.Track className="slider-track">
+              <Slider.Range className="slider-range" />
+            </Slider.Track>
+            <Slider.Thumb className="slider-thumb" aria-label={t('preview.volume')} />
+          </Slider.Root>
+        </div>
         <div className="video-preview-time">
           <span className="mono">
             {formatTimecode(relativeMs)} / {formatTimecode(trimLengthMs)}
