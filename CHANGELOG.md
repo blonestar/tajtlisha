@@ -8,6 +8,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ### Added
 - Local [MCP server](docs/mcp.md) for live editing, AI jobs, caption review, preview and export from a trusted desktop agent.
+- Volume slider and mute button in the preview transport bar. The level is remembered between sessions, and M toggles mute.
+
+### Fixed
+- The preview played with no sound on Linux with PipeWire 1.6. Electron 31 sent only silence to the sound server; the app now uses Electron 45.
 
 ## [0.10.0] - 2026-10-29
 
