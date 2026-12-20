@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_SUMMARY_PROMPT } from '../../../shared/summary';
@@ -10,7 +11,7 @@ import type { SummaryResult } from '../components/workflow/SummaryDialog';
 import { isSupportedVideoPath, SUPPORTED_FORMATS } from '../../../shared/video-formats';
 import { rowsNeedingTranslation } from '../state/selectors';
 import type { ProjectStore } from '../state/useProjectStore';
-import { captureJobContext, isContextCurrent, type JobRunner } from '../state/useJobRunner';
+import { captureJobContext, isContextCurrent, type JobRunner, type JobRunResult } from '../state/useJobRunner';
 import { describeAppError, appErrorKey } from '../utils/error-message';
 import { jobOutcomeView, type JobView } from './jobOutcome';
 import {
@@ -63,7 +64,9 @@ export type Workspace = {
   confirm: PendingConfirm | null;
   answerConfirm: (accept: boolean) => void;
   /** Asks for confirmation first when captions exist, because transcription replaces them. */
-  requestTranscribe: () => void;
+  requestTranscribe: (withTranslation?: boolean) => void;
+  combined: boolean;
+  runAi: (task: 'transcribe' | 'translate' | 'summarize', replace: boolean) => Promise<JobRunResult<unknown> | undefined>;
   translate: () => void;
   /** Translates the pending rows, or, when every row is translated, asks and then translates all rows again. */
   requestTranslate: () => void;
@@ -202,95 +205,6 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
 
   const relinkVideo = useCallback(() => void chooseSource('relink'), [chooseSource]);
 
-  const transcribe = useCallback(async () => {
-    const current = projectRef.current;
-    const config = settingsRef.current;
-    const source = current.source;
-    const providerId = config.aiConnector.activeProviderId;
-    if (!api || !source || !providerId) return;
-
-    const context = captureJobContext(current);
-    const modelId = optionalModelId(config.aiConnector.transcriptionModelByProvider[providerId]);
-    // The correction pass runs only when the setting is on. It uses the translation provider, model and thinking effort.
-    const textId = providerRolesOf(config, providersRef.current).textId ?? providerId;
-    const correctionEffort = reasoningEffortOf(config.aiConnector.textReasoningEffort);
-    const correction = config.aiConnector.correctTranscript
-      ? {
-          providerId: textId,
-          modelId: optionalModelId(config.aiConnector.textModelByProvider[textId]),
-          ...(correctionEffort ? { reasoningEffort: correctionEffort } : {}),
-          instructions: config.aiConnector.transcriptCorrectionInstructions
-        }
-      : undefined;
-    const outcome = await job.run(
-      'transcribe',
-      (jobId) =>
-        api.workflow.transcribe({
-          jobId,
-          inputPath: source.inputPath,
-          trim: current.trim,
-          providerId,
-          modelId,
-          language: spokenLanguageOf(current),
-          maxCharsPerLine: captionLineLimit(current, config),
-          maxLinesPerCaption: config.aiConnector.maxLinesPerCaption,
-          ...(correction ? { correction } : {}),
-          ...withVideoContext(current)
-        }),
-      { isStillValid: () => isContextCurrent(context, projectRef.current, { allowEditsSince: true }) }
-    );
-
-    if (outcome.status !== 'done') {
-      setJobResult(jobOutcomeView('transcribe', outcome, t, () => ''));
-      return;
-    }
-
-    const result = outcome.value;
-    const apply = () => {
-      dispatch({
-        type: 'captions/replaceAll',
-        captions: result.captions,
-        sourceLanguage: result.language,
-        transcription: { providerId, modelId, timingSource: result.timingSource }
-      });
-      // A failed correction still leaves usable captions, so the result stays 'done' and says what happened.
-      setJobResult({
-        kind: 'transcribe',
-        status: 'done',
-        message:
-          result.correction === 'failed'
-            ? t('shell.result.correctionFailed', { count: result.captions.length })
-            : t('shell.result.transcribed', { count: result.captions.length })
-      });
-    };
-
-    // Edits made while the job ran would be lost by the replacement, so ask first.
-    if (projectRef.current.revision !== context.revision) {
-      setConfirm({
-        title: t('shell.confirm.replaceEditedTitle'),
-        description: t('shell.confirm.replaceEditedBody'),
-        confirmLabel: t('shell.confirm.replaceAction'),
-        onConfirm: apply
-      });
-      return;
-    }
-    apply();
-  }, [api, dispatch, job, t]);
-
-  const requestTranscribe = useCallback(() => {
-    const count = projectRef.current.captions.length;
-    if (count === 0) {
-      void transcribe();
-      return;
-    }
-    setConfirm({
-      title: t('shell.confirm.transcribeTitle'),
-      description: t('shell.confirm.transcribeBody', { count }),
-      confirmLabel: t('shell.confirm.transcribeAction'),
-      onConfirm: () => void transcribe()
-    });
-  }, [t, transcribe]);
-
   // scope 'pending' sends empty and stale rows; 'all' sends every row with text, replacing current translations.
   const runTranslate = useCallback(async (scope: 'pending' | 'all') => {
     const current = projectRef.current;
@@ -339,13 +253,13 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
 
     if (outcome.status !== 'done') {
       setJobResult(jobOutcomeView('translate', outcome, t, () => ''));
-      return;
+      return outcome;
     }
 
     const latest = projectRef.current;
     if (latest.targetLanguage !== targetLanguage) {
       setJobResult({ kind: 'translate', status: 'error', message: t('shell.result.targetChanged') });
-      return;
+      return { status: 'stale' as const };
     }
 
     // A manual translation fix made during the job wins over the AI result, so the row must still match on both fields.
@@ -371,11 +285,116 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
           ? t('shell.result.translatedSkipped', { count: translations.length, skipped })
           : t('shell.result.translated', { count: translations.length })
     });
+    return { status: 'done' as const, value: { translated: translations.length, skipped } };
   }, [api, dispatch, job, t]);
+
+  const [combined, setCombined] = useState(false);
+  const transcribe = useCallback(async (mode: 'transcribe' | 'combined' | 'mcp') => {
+    const current = projectRef.current;
+    const config = settingsRef.current;
+    const source = current.source;
+    const providerId = config.aiConnector.activeProviderId;
+    if (!api || !source || !providerId) return;
+
+    const context = captureJobContext(current);
+    const modelId = optionalModelId(config.aiConnector.transcriptionModelByProvider[providerId]);
+    // The correction pass runs only when the setting is on. It uses the translation provider, model and thinking effort.
+    const textId = providerRolesOf(config, providersRef.current).textId ?? providerId;
+    const correctionEffort = reasoningEffortOf(config.aiConnector.textReasoningEffort);
+    const correction = config.aiConnector.correctTranscript
+      ? {
+          providerId: textId,
+          modelId: optionalModelId(config.aiConnector.textModelByProvider[textId]),
+          ...(correctionEffort ? { reasoningEffort: correctionEffort } : {}),
+          instructions: config.aiConnector.transcriptCorrectionInstructions
+        }
+      : undefined;
+    const outcome = await job.run(
+      'transcribe',
+      (jobId) =>
+        api.workflow.transcribe({
+          jobId,
+          inputPath: source.inputPath,
+          trim: current.trim,
+          providerId,
+          modelId,
+          language: spokenLanguageOf(current),
+          maxCharsPerLine: captionLineLimit(current, config),
+          maxLinesPerCaption: config.aiConnector.maxLinesPerCaption,
+          ...(correction ? { correction } : {}),
+          ...withVideoContext(current)
+        }),
+      { isStillValid: () => isContextCurrent(context, projectRef.current, { allowEditsSince: mode !== 'mcp' }) }
+    );
+
+    if (outcome.status !== 'done') {
+      setJobResult(jobOutcomeView('transcribe', outcome, t, () => ''));
+      return outcome;
+    }
+
+    const result = outcome.value;
+    const apply = () => {
+      // Commit the transcript first: translation must read the new rows and detected language.
+      flushSync(() => dispatch({
+        type: 'captions/replaceAll',
+        captions: result.captions,
+        sourceLanguage: result.language,
+        transcription: { providerId, modelId, timingSource: result.timingSource }
+      }));
+      if (mode === 'combined' && result.captions.length > 0) {
+        if (result.correction === 'failed') {
+          setNotice({ tone: 'info', text: t('shell.result.correctionFailed', { count: result.captions.length }) });
+        }
+        void runTranslate('pending');
+        return;
+      }
+      // A failed correction still leaves usable captions, so the result stays 'done' and says what happened.
+      setJobResult({
+        kind: 'transcribe',
+        status: 'done',
+        message:
+          result.correction === 'failed'
+            ? t('shell.result.correctionFailed', { count: result.captions.length })
+            : t('shell.result.transcribed', { count: result.captions.length })
+      });
+    };
+
+    // Edits made while the job ran would be lost by the replacement, so ask first.
+    if (projectRef.current.revision !== context.revision) {
+      setConfirm({
+        title: t('shell.confirm.replaceEditedTitle'),
+        description: t('shell.confirm.replaceEditedBody'),
+        confirmLabel: t('shell.confirm.replaceAction'),
+        onConfirm: apply
+      });
+      return;
+    }
+    apply();
+    return { status: 'done' as const, value: { count: result.captions.length, correction: result.correction } };
+  }, [api, dispatch, job, runTranslate, t]);
+
+  const requestTranscribe = useCallback((withTranslation = false) => {
+    const start = () => {
+      setCombined(withTranslation);
+      void transcribe(withTranslation ? 'combined' : 'transcribe');
+    };
+    const count = projectRef.current.captions.length;
+    if (count === 0) {
+      start();
+      return;
+    }
+    setConfirm({
+      title: t('shell.confirm.transcribeTitle'),
+      description: t('shell.confirm.transcribeBody', { count }),
+      confirmLabel: t('shell.confirm.transcribeAction'),
+      onConfirm: start
+    });
+  }, [t, transcribe]);
 
   const translate = useCallback(() => runTranslate('pending'), [runTranslate]);
 
   const requestTranslate = useCallback(() => {
+    setCombined(false);
     const current = projectRef.current;
     const hasPending = rowsNeedingTranslation(current).some(
       (id) => current.captions.find((caption) => caption.id === id)?.original.trim() !== ''
@@ -398,7 +417,7 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
   }, [runTranslate, t]);
 
   // The summary is informational, so caption edits during the run keep the result. Only a change of project discards it.
-  const summarize = useCallback(async () => {
+  const summarize = useCallback(async (showDialog = true) => {
     const current = projectRef.current;
     const config = settingsRef.current;
     const providerId = providerRolesOf(config, providersRef.current).summaryId;
@@ -432,7 +451,7 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
 
     if (outcome.status !== 'done') {
       setJobResult(jobOutcomeView('summarize', outcome, t, () => ''));
-      return;
+      return outcome;
     }
 
     // A failed earlier attempt must not reappear in the job bar once this one succeeded.
@@ -443,7 +462,8 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
       revision: context.revision,
       text: outcome.value.text
     });
-    setSummaryOpen(true);
+    setSummaryOpen(showDialog);
+    return outcome;
   }, [api, job, t]);
 
   const openSummary = useCallback(() => setSummaryOpen(true), []);
@@ -510,12 +530,19 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
     confirm,
     answerConfirm,
     requestTranscribe,
+    combined,
+    runAi: (task, replace) => {
+      setCombined(false);
+      if (task === 'transcribe') return transcribe('mcp');
+      if (task === 'translate') return runTranslate(replace ? 'all' : 'pending');
+      return summarize(false);
+    },
     translate,
     requestTranslate,
     summary,
     summaryOpen,
     setSummaryOpen,
-    summarize,
+    summarize: () => summarize(),
     openSummary,
     openVideo,
     openDroppedVideo,

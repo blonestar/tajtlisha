@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils, type IpcRendererEvent } from 'electron';
-import { IPC_CHANNELS as C, type QuitReadyResult, type TajtlishaApi } from '../shared/types/ipc';
+import { IPC_CHANNELS as C, type EditorRequest, type QuitReadyResult, type TajtlishaApi } from '../shared/types/ipc';
 import type { JobProgressEvent } from '../shared/types/jobs';
 import type { UpdateState } from '../shared/types/updates';
 
@@ -18,6 +18,22 @@ function applyZoomFactor(factor: number): void {
 }
 
 const api: TajtlishaApi = {
+  editor: {
+    onRequest(handler, onConnected) {
+      const disconnect = subscribe<boolean>(C.editorConnected, onConnected);
+      const unsubscribe = subscribe<EditorRequest>(C.editorRequest, async (request) => {
+        let reply;
+        try {
+          reply = { result: await handler(request) };
+        } catch (error) {
+          reply = { error: error instanceof Error ? error.message : 'Editor command failed' };
+        }
+        await ipcRenderer.invoke(C.editorReply, request.id, reply);
+      });
+      void ipcRenderer.invoke(C.editorReady);
+      return () => { unsubscribe(); disconnect(); };
+    }
+  },
   settings: {
     get: () => ipcRenderer.invoke(C.settingsGet),
     update: (patch) => ipcRenderer.invoke(C.settingsUpdate, patch),
@@ -42,6 +58,7 @@ const api: TajtlishaApi = {
     loadLast: () => ipcRenderer.invoke(C.projectLoadLast),
     save: (project) => ipcRenderer.invoke(C.projectSave, project),
     createPreviewProxy: (request) => ipcRenderer.invoke(C.projectCreatePreviewProxy, request),
+    waveform: (request) => ipcRenderer.invoke(C.projectWaveform, request),
     renderPreviewFrame: (request) => ipcRenderer.invoke(C.projectRenderPreviewFrame, request)
   },
   workflow: {

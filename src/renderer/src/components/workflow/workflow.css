@@ -1,24 +1,13 @@
 /* AI generate toolbar, job bar and export dialog. */
 
-/* Generate toolbar: everything starts at the left and wraps group by group on narrow panes. */
-.generate-panel {
-  align-items: flex-end;
-  background: var(--surface-1);
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  justify-content: flex-start;
-  padding: var(--space-2) var(--space-3);
-}
-
 .generate-languages {
   align-items: flex-end;
   display: flex;
   gap: var(--space-2);
 }
 .generate-field {
-  min-width: 150px;
+  min-width: 0;
+  flex: 1;
 }
 .generate-field .select {
   width: 100%;
@@ -29,33 +18,20 @@
   margin-bottom: 7px;
 }
 
-/* Provider: one line, as tall as the controls so it lines up with them. */
+.generate-provider, .generate-actions {
+  display: grid;
+  gap: var(--space-2);
+}
 .generate-provider {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  min-height: var(--control-height);
-  white-space: nowrap;
+  grid-template-columns: minmax(0, 1fr);
 }
-.generate-provider-name {
-  align-items: center;
-  display: inline-flex;
-  font-weight: 700;
-  gap: var(--space-2);
-}
-
 .generate-actions {
-  align-items: flex-start;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .generate-action {
   display: grid;
   gap: var(--space-1);
-  justify-items: start;
-  max-width: 240px;
 }
 .generate-reason {
   color: var(--text-muted);
@@ -398,11 +374,6 @@
   padding: var(--space-3) var(--space-4);
 }
 
-/* Status next to the provider is plain colored text, not a pill. */
-.generate-provider .badge {
-  background: transparent;
-  padding: 0;
-}
 /* Secondary actions are filled, without an outline; the primary action keeps the accent fill. */
 .generate-actions .btn:not(.btn-primary) {
   background: var(--surface-3);
@@ -411,10 +382,53 @@
 .generate-actions .btn:not(.btn-primary):hover:not(:disabled) {
   background: var(--surface-hover);
 }
-.generate-actions .btn.generate-context-set {
-  border-color: var(--accent);
-}
 
 .generate-actions > .badge {
   align-self: center;
 }
+
+.editor-column-main .generate-panel, .processing-panel {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 12px;
+  overflow: auto;
+  background: var(--bg);
+  padding: 18px;
+  border: none;
+}
+.generate-panel h2, .processing-panel h2 { margin: 0; font-size: var(--text-xl); }
+.generate-panel .select { height: 36px; text-overflow: ellipsis; }
+.generate-context .textarea { display: block; width: 100%; min-height: 58px; resize: vertical; }
+.generate-context .btn { padding-left: 0; margin-bottom: 4px; }
+.provider-choice.btn { justify-content: space-between; height: 36px; }
+.provider-choice .provider-value {
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  margin-left: auto;
+  font-size: var(--text-sm);
+}
+.generate-actions > * { min-width: 0; }
+.generate-actions .btn { min-height: 36px; height: auto; padding-block: 6px; white-space: normal; }
+.generate-actions .btn-primary { min-height: 42px; font-size: var(--text-lg); }
+.generate-both, .generate-actions > .badge, .generate-action:has(.generate-button-row) { grid-column: 1/-1; }
+.process-step { display: flex; align-items: center; gap: 10px; min-height: 46px; color: var(--text-muted); }
+.process-languages { display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
+.process-step > .muted, .job-bar-percent { margin-left: auto; font-variant-numeric: tabular-nums; }
+.process-step.done { color: var(--text); }
+.process-step.done svg { color: var(--success); }
+.process-step.running { color: var(--text); }
+.process-step.running > svg { color: var(--accent); animation: spin 1.2s linear infinite; }
+.process-step .job-bar { background: transparent; flex: 1; padding-inline: 0; }
+.process-step .job-bar-main { flex-wrap: wrap; gap: 8px; }
+.process-step .job-bar-stage { white-space: normal; }
+.process-step .job-bar-track { order: 1; flex-basis: 100%; }
+@media (max-height: 860px) {
+  .editor-column-main .generate-panel { padding: 10px 14px; gap: 8px; }
+}
+.generate-panel > * { flex: none; }
+.provider-choice .connection { color: var(--warning); font-size: var(--text-xs); }
+.provider-choice .connection.ready { color: var(--success); }
+.generate-panel .generate-context-set { color: var(--accent); }

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TrimBar, type TrimBarProps } from '../../../src/renderer/src/components/preview';
+import { dragCaption, snapTime } from '../../../src/renderer/src/components/preview/trimMath';
 import { renderWithI18n } from '../renderWithI18n';
 
 afterEach(() => cleanup());
@@ -145,5 +146,30 @@ describe('TrimBar track', () => {
     expect(props.onSelectCaption).toHaveBeenCalledWith('b');
     expect(props.onSeek).toHaveBeenCalledTimes(1);
     expect(props.onSeek).toHaveBeenCalledWith(3000);
+  });
+});
+
+describe('caption timing on the waveform', () => {
+  const row = { startMs: 1000, endMs: 2000 };
+  const bounds = { startMs: 750, endMs: 2500 };
+
+  it('keeps the duration when moving against either neighbor', () => {
+    expect(dragCaption(row, 'move', -900, bounds)).toEqual({ startMs: 750, endMs: 1750 });
+    expect(dragCaption(row, 'move', 700, bounds)).toEqual({ startMs: 1500, endMs: 2500 });
+  });
+
+  it('limits each edge to the available gap and keeps at least 100ms', () => {
+    expect(dragCaption(row, 'start', 1500, bounds)).toEqual({ startMs: 1900, endMs: 2000 });
+    expect(dragCaption(row, 'end', -1500, bounds)).toEqual({ startMs: 1000, endMs: 1100 });
+    expect(dragCaption(row, 'end', 1500, bounds)).toEqual({ startMs: 1000, endMs: 2500 });
+  });
+
+  it('snaps only to nearby changes between quiet and audible samples', () => {
+    const peaks = new Uint8Array([0, 0, 20, 25, 0]);
+    expect(snapTime(208, 500, peaks, 10)).toBe(200);
+    expect(snapTime(391, 500, peaks, 10)).toBe(400);
+    expect(snapTime(305, 500, peaks, 10)).toBe(305);
+    expect(snapTime(208, 500, peaks, 5)).toBe(208);
+    expect(snapTime(208, 500, new Uint8Array(), 10)).toBe(208);
   });
 });

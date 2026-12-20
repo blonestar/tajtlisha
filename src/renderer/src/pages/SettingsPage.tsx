@@ -23,6 +23,7 @@ import { TranslationSettings } from '../components/settings/TranslationSettings'
 import '../components/settings/settings.css';
 
 type SettingsPageProps = {
+  initialSection?: SettingsSectionId;
   settings: AppSettings;
   /** Connectors that are turned on. */
   providers?: ProviderStatus[];
@@ -39,7 +40,7 @@ type SettingsPageProps = {
   onClose?: () => void;
 };
 
-type SettingsSectionId = 'general' | 'connectors' | 'transcription' | 'translation' | 'summary' | 'export' | 'logo' | 'about';
+export type SettingsSectionId = 'general' | 'connectors' | 'transcription' | 'translation' | 'summary' | 'export' | 'logo' | 'about';
 
 const sections: { id: SettingsSectionId; icon: typeof Settings }[] = [
   { id: 'general', icon: Settings },
@@ -53,6 +54,7 @@ const sections: { id: SettingsSectionId; icon: typeof Settings }[] = [
 ];
 
 export function SettingsPage({
+  initialSection = 'general',
   settings,
   providers = [],
   allProviders,
@@ -66,7 +68,7 @@ export function SettingsPage({
   onClose
 }: SettingsPageProps): ReactElement {
   const { t } = useTranslation();
-  const [section, setSection] = useState<SettingsSectionId>('general');
+  const [section, setSection] = useState<SettingsSectionId>(initialSection);
 
   return (
     <section className="settings-sheet" aria-labelledby="settings-title">

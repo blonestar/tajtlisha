@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Waveform } from './Waveform';
 import { clamp } from '../../../../shared/subtitle-geometry';
 import type { TrimRange } from '../../../../shared/types/project';
 import { formatSeconds, formatTimecode, parseTimecode } from '../../utils/time';
@@ -7,6 +8,8 @@ import {
   KEY_STEP_LARGE_MS,
   KEY_STEP_MS,
   MIN_TRIM_MS,
+  dragCaption,
+  snapTime,
   moveTrimHandle,
   msFromClientX,
   pickTickStep,
@@ -21,6 +24,7 @@ export type TrimBarCaption = {
   startMs: number;
   endMs: number;
   hasIssue?: boolean;
+  text?: string;
 };
 
 export type TrimBarProps = {
@@ -32,6 +36,13 @@ export type TrimBarProps = {
   selectedCaptionId?: string | null;
   onTrimChange: (range: TrimRange) => void;
   onSeek: (ms: number) => void;
+  peaks?: Uint8Array | null;
+  zoom?: number;
+  snapping?: boolean;
+  trimming?: boolean;
+  onZoom?: (direction: number) => void;
+  onTiming?: (id: string, range: TrimRange) => void;
+  onReplay?: (id: string) => void;
   onSelectCaption?: (id: string) => void;
 };
 
@@ -48,6 +59,13 @@ export function TrimBar({
   selectedCaptionId = null,
   onTrimChange,
   onSeek,
+  peaks,
+  zoom = 1,
+  snapping,
+  trimming = true,
+  onZoom,
+  onTiming,
+  onReplay,
   onSelectCaption
 }: TrimBarProps) {
   const { t } = useTranslation();
@@ -67,11 +85,40 @@ export function TrimBar({
     return () => observer.disconnect();
   }, []);
 
+  const viewport = useRef<HTMLDivElement>(null);
+  const [draft, setDraft] = useState<(TrimRange & { id: string }) | null>(null);
+  const drag = useRef<{ x: number; edge: TrimHandle | 'move' } | null>(null);
+  const suppressClick = useRef(false);
   const duration = Math.max(0, durationMs);
   const pct = (ms: number) => timeToPercent(ms, duration);
   const tickStep = pickTickStep(duration, trackWidth);
   const ticks = ticksFor(duration, tickStep);
   const keptLengthMs = Math.max(0, trim.endMs - trim.startMs);
+
+  const selected = captions.find((row) => row.id === selectedCaptionId);
+  useEffect(() => {
+    const el = viewport.current;
+    if (!el || !trackWidth || !duration) return;
+    const x = (currentTimeMs * trackWidth) / duration;
+    if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth) el.scrollLeft = x - el.clientWidth / 2;
+  }, [currentTimeMs, duration, trackWidth]);
+
+  function moveBlock(event: PointerEvent, caption: TrimBarCaption, index: number) {
+    if (!drag.current || !trackWidth || !onTiming) return;
+    const { x, edge } = drag.current;
+    if (!suppressClick.current && Math.abs(event.clientX - x) < 3) return;
+    suppressClick.current = true;
+    let delta = Math.round(((event.clientX - x) * duration) / trackWidth);
+    if (snapping && peaks?.length && !event.altKey) {
+      const origin = edge === 'end' ? caption.endMs : caption.startMs;
+      delta = snapTime(origin + delta, duration, peaks, Math.min(150, (8 * duration) / trackWidth)) - origin;
+    }
+    const range = dragCaption(caption, edge, delta, {
+      startMs: Math.max(trim.startMs, captions[index - 1]?.endMs ?? 0),
+      endMs: Math.min(trim.endMs, captions[index + 1]?.startMs ?? duration)
+    });
+    setDraft({ id: caption.id, startMs: range.startMs, endMs: range.endMs });
+  }
 
   const timeAt = (clientX: number): number | null => {
     const rect = trackRef.current?.getBoundingClientRect();
@@ -123,116 +170,174 @@ export function TrimBar({
 
   return (
     <div className="trim-bar" role="group" aria-label={t('preview.trimRange')}>
-      <div className="trim-ruler" aria-hidden="true">
-        {ticks.map((ms) => (
-          <span key={ms} className="trim-tick" style={{ left: `${pct(ms)}%` }}>
-            {formatTimecode(ms)}
-          </span>
-        ))}
-      </div>
-
       <div
-        ref={trackRef}
-        className="trim-track"
-        onClick={handleTrackClick}
-        onPointerMove={handlePointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
+        className="timeline-scroll"
+        ref={viewport}
+        onWheel={(e) => {
+          if (e.deltaY && !e.shiftKey) onZoom?.(Math.sign(-e.deltaY));
+        }}
       >
-        <div className="trim-dim" style={{ left: 0, width: `${pct(trim.startMs)}%` }} />
-        <div className="trim-dim" style={{ left: `${pct(trim.endMs)}%`, right: 0 }} />
+        <div className="timeline-content" style={{ width: `${zoom * 100}%` }}>
+          <div className="trim-ruler" aria-hidden="true">
+            {ticks.map((ms) => (
+              <span key={ms} className="trim-tick" style={{ left: `${pct(ms)}%` }}>
+                {formatTimecode(ms).replace(/\.0$/, '')}
+              </span>
+            ))}
+          </div>
 
-        {captions.map((caption) => {
-          const selected = caption.id === selectedCaptionId;
-          const label = t('preview.captionBlock', { time: formatTimecode(caption.startMs) });
-          return (
-            <button
-              key={caption.id}
-              type="button"
-              data-track-control
-              aria-label={label}
-              aria-pressed={selected}
-              title={label}
-              className={caption.hasIssue ? 'trim-caption is-issue' : 'trim-caption'}
-              style={{
-                left: `${pct(caption.startMs)}%`,
-                width: `${Math.max(0, pct(caption.endMs) - pct(caption.startMs))}%`
-              }}
-              onClick={() => {
-                onSelectCaption?.(caption.id);
-                onSeek(caption.startMs);
-              }}
-            />
-          );
-        })}
+          <div
+            ref={trackRef}
+            className="trim-track"
+            onClick={handleTrackClick}
+            onPointerMove={handlePointerMove}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+          >
+            {peaks !== undefined && (
+              <Waveform
+                peaks={peaks}
+                width={trackWidth}
+                start={(selected?.startMs ?? 0) / duration}
+                end={(selected?.endMs ?? 0) / duration}
+              />
+            )}
+            <div className="trim-dim" style={{ left: 0, width: `${pct(trim.startMs)}%` }} />
+            <div className="trim-dim" style={{ left: `${pct(trim.endMs)}%`, right: 0 }} />
 
-        <div
-          role="slider"
-          tabIndex={0}
-          data-track-control
-          className="trim-handle"
-          aria-label={t('preview.trimStartHandle')}
-          aria-valuemin={0}
-          aria-valuemax={Math.max(0, trim.endMs - MIN_TRIM_MS)}
-          aria-valuenow={trim.startMs}
-          aria-valuetext={formatTimecode(trim.startMs, { precision: 'ms' })}
-          style={{ left: `${pct(trim.startMs)}%` }}
-          onPointerDown={handlePointerDown('start')}
-          onKeyDown={handleKeyDown('start')}
-        />
-        <div
-          role="slider"
-          tabIndex={0}
-          data-track-control
-          className="trim-handle"
-          aria-label={t('preview.trimEndHandle')}
-          aria-valuemin={trim.startMs + MIN_TRIM_MS}
-          aria-valuemax={duration}
-          aria-valuenow={trim.endMs}
-          aria-valuetext={formatTimecode(trim.endMs, { precision: 'ms' })}
-          style={{ left: `${pct(trim.endMs)}%` }}
-          onPointerDown={handlePointerDown('end')}
-          onKeyDown={handleKeyDown('end')}
-        />
+            {(trimming || !captions.length) && (
+              <div
+                className="trim-selection"
+                style={{ left: pct(trim.startMs) + '%', width: pct(keptLengthMs) + '%' }}
+              />
+            )}
+            {captions.map((caption, index) => {
+              const block = draft?.id === caption.id ? draft : caption;
+              const selected = caption.id === selectedCaptionId;
+              const label = t('preview.captionBlock', { time: formatTimecode(caption.startMs) });
+              return (
+                <button
+                  key={caption.id}
+                  type="button"
+                  data-track-control
+                  aria-label={label}
+                  aria-pressed={selected}
+                  title={caption.text || label}
+                  className={caption.hasIssue ? 'trim-caption is-issue' : 'trim-caption'}
+                  style={{
+                    left: `${pct(block.startMs)}%`,
+                    width: `${Math.max(0, pct(block.endMs) - pct(block.startMs))}%`
+                  }}
+                  onPointerDown={(event) => {
+                    if (!onTiming || event.button !== 0) return;
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    const edge = (event.target as HTMLElement).dataset.edge;
+                    suppressClick.current = false;
+                    drag.current = { x: event.clientX, edge: edge === 'start' || edge === 'end' ? edge : 'move' };
+                  }}
+                  onPointerMove={(event) => moveBlock(event, caption, index)}
+                  onPointerCancel={() => {
+                    drag.current = null;
+                    setDraft(null);
+                  }}
+                  onPointerUp={() => {
+                    drag.current = null;
+                    if (!draft) return;
+                    const { id, startMs, endMs } = draft;
+                    onTiming?.(id, { startMs, endMs });
+                    onSelectCaption?.(id);
+                    onSeek(startMs);
+                    setDraft(null);
+                  }}
+                  onDoubleClick={() => onReplay?.(caption.id)}
+                  onClick={(event) => {
+                    if (event.detail && suppressClick.current) return;
+                    onSelectCaption?.(caption.id);
+                    onSeek(caption.startMs);
+                  }}
+                >
+                  <span data-edge="start" />
+                  {caption.text}
+                  <span data-edge="end" />
+                </button>
+              );
+            })}
 
-        <div className="trim-playhead" style={{ left: `${pct(currentTimeMs)}%` }} />
+            {(trimming || !captions.length) && (
+              <>
+                <div
+                  role="slider"
+                  tabIndex={0}
+                  data-track-control
+                  className="trim-handle"
+                  aria-label={t('preview.trimStartHandle')}
+                  aria-valuemin={0}
+                  aria-valuemax={Math.max(0, trim.endMs - MIN_TRIM_MS)}
+                  aria-valuenow={trim.startMs}
+                  aria-valuetext={formatTimecode(trim.startMs, { precision: 'ms' })}
+                  style={{ left: `${pct(trim.startMs)}%` }}
+                  onPointerDown={handlePointerDown('start')}
+                  onKeyDown={handleKeyDown('start')}
+                />
+                <div
+                  role="slider"
+                  tabIndex={0}
+                  data-track-control
+                  className="trim-handle"
+                  aria-label={t('preview.trimEndHandle')}
+                  aria-valuemin={trim.startMs + MIN_TRIM_MS}
+                  aria-valuemax={duration}
+                  aria-valuenow={trim.endMs}
+                  aria-valuetext={formatTimecode(trim.endMs, { precision: 'ms' })}
+                  style={{ left: `${pct(trim.endMs)}%` }}
+                  onPointerDown={handlePointerDown('end')}
+                  onKeyDown={handleKeyDown('end')}
+                />
+              </>
+            )}
+            <div className="trim-playhead" style={{ left: `${pct(currentTimeMs)}%` }} />
+          </div>
+        </div>
       </div>
-
-      <div className="trim-controls">
-        <TimecodeInput
-          label={t('preview.startTime')}
-          valueMs={trim.startMs}
-          minMs={0}
-          maxMs={Math.max(0, trim.endMs - MIN_TRIM_MS)}
-          onCommit={(startMs) => commit({ startMs, endMs: trim.endMs })}
-        />
-        <button
-          type="button"
-          className="btn btn-sm"
-          onClick={() =>
-            commit({ startMs: clamp(currentTimeMs, 0, Math.max(0, trim.endMs - MIN_TRIM_MS)), endMs: trim.endMs })
-          }
-        >
-          {t('preview.setStartAtPlayhead')}
-        </button>
-        <TimecodeInput
-          label={t('preview.endTime')}
-          valueMs={trim.endMs}
-          minMs={trim.startMs + MIN_TRIM_MS}
-          maxMs={duration}
-          onCommit={(endMs) => commit({ startMs: trim.startMs, endMs })}
-        />
-        <button
-          type="button"
-          className="btn btn-sm"
-          onClick={() => commit({ startMs: trim.startMs, endMs: clamp(currentTimeMs, trim.startMs + MIN_TRIM_MS, duration) })}
-        >
-          {t('preview.setEndAtPlayhead')}
-        </button>
-        <span className="trim-kept-duration">
-          {t('preview.keptDuration', { seconds: formatSeconds(keptLengthMs) })}
-        </span>
-      </div>
+      {trimming && (
+        <div className="trim-controls">
+          <TimecodeInput
+            label={t('preview.startTime')}
+            valueMs={trim.startMs}
+            minMs={0}
+            maxMs={Math.max(0, trim.endMs - MIN_TRIM_MS)}
+            onCommit={(startMs) => commit({ startMs, endMs: trim.endMs })}
+          />
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() =>
+              commit({ startMs: clamp(currentTimeMs, 0, Math.max(0, trim.endMs - MIN_TRIM_MS)), endMs: trim.endMs })
+            }
+          >
+            {t('preview.setStartAtPlayhead')}
+          </button>
+          <TimecodeInput
+            label={t('preview.endTime')}
+            valueMs={trim.endMs}
+            minMs={trim.startMs + MIN_TRIM_MS}
+            maxMs={duration}
+            onCommit={(endMs) => commit({ startMs: trim.startMs, endMs })}
+          />
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() =>
+              commit({ startMs: trim.startMs, endMs: clamp(currentTimeMs, trim.startMs + MIN_TRIM_MS, duration) })
+            }
+          >
+            {t('preview.setEndAtPlayhead')}
+          </button>
+          <span className="trim-kept-duration">
+            {t('preview.keptDuration', { seconds: formatSeconds(keptLengthMs) })}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

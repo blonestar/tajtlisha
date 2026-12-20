@@ -5,9 +5,9 @@ import CircleAlert from 'lucide-react/dist/esm/icons/circle-alert.js';
 import FileVideo from 'lucide-react/dist/esm/icons/file-video.js';
 import X from 'lucide-react/dist/esm/icons/x.js';
 import type { TajtlishaApi } from '../../../../shared/types/ipc';
-import type { ProjectDocument } from '../../../../shared/types/project';
-import { SettingsPage } from '../../pages/SettingsPage';
-import { EditorPage } from '../../pages/EditorPage';
+import { SettingsPage, type SettingsSectionId } from '../../pages/SettingsPage';
+import { useEditorCommands } from '../../hooks/useEditorCommands';
+import { EditorPage, type EditorPlayback } from '../../pages/EditorPage';
 import type { AppRuntime } from '../../hooks/useAppRuntime';
 import { useExportDialog } from '../../hooks/useExportDialog';
 import { useFileDrop } from '../../hooks/useFileDrop';
@@ -15,7 +15,6 @@ import { useFfmpegStatus } from '../../hooks/useFfmpegStatus';
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts';
 import { useWorkspace } from '../../hooks/useWorkspace';
 import { outputsNeedTranslation } from '../../hooks/workspaceModel';
-import { workflowStep } from '../../state/selectors';
 import { useJobRunner } from '../../state/useJobRunner';
 import { useProjectStore } from '../../state/useProjectStore';
 import { ExportDialog } from '../workflow/ExportDialog';
@@ -25,7 +24,6 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { EmptyState } from './EmptyState';
 import { SettingsSheet } from './SettingsSheet';
 import { SourceBanner } from './SourceBanner';
-import { StepIndicator, type StepKey, type StepStatus } from './StepIndicator';
 import { TopBar, type SaveState } from './TopBar';
 
 export type WorkspaceShellProps = {
@@ -33,40 +31,6 @@ export type WorkspaceShellProps = {
 };
 
 const DEFAULT_TARGET_LANGUAGE = 'sr-Latn';
-
-/** Where each workflow step lives on screen. Clicking a step focuses that area. */
-const STEP_TARGETS: Record<StepKey, string> = {
-  import: 'import',
-  trim: 'trim',
-  transcribe: 'generate',
-  translate: 'generate',
-  review: 'captions',
-  export: 'export'
-};
-
-/** Done, current or upcoming for each step, derived from the workflow step of the project. */
-function stepStatuses(project: ProjectDocument, exported: boolean): Record<StepKey, StepStatus> {
-  const step = workflowStep(project);
-  const beforeTranscribe = step === 'import';
-  const beforeTranslate = step === 'import' || step === 'trim';
-
-  return {
-    import: step === 'import' ? 'current' : 'done',
-    // Trimming is optional: the full clip is the default range, so the step is done once a clip is open.
-    trim: beforeTranscribe ? 'upcoming' : 'done',
-    transcribe: beforeTranscribe ? 'upcoming' : step === 'trim' ? 'current' : 'done',
-    translate: beforeTranslate ? 'upcoming' : step === 'translate' ? 'current' : 'done',
-    review: step === 'review' ? (exported ? 'done' : 'current') : 'upcoming',
-    export: exported ? 'done' : 'upcoming'
-  };
-}
-
-function focusStep(step: StepKey, hasSource: boolean): void {
-  const target = step === 'import' && hasSource ? 'preview' : STEP_TARGETS[step];
-  const element = document.querySelector<HTMLElement>(`[data-step-target="${target}"]`);
-  element?.scrollIntoView?.({ block: 'nearest' });
-  element?.focus({ preventScroll: true });
-}
 
 /**
  * The application frame. It owns the project store, jobs, export and the
@@ -82,6 +46,9 @@ export function WorkspaceShell({ runtime }: WorkspaceShellProps): ReactElement {
   const exportModel = useExportDialog({ store, settings: runtime.settings, job });
   const ffmpeg = useFfmpegStatus();
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const playback = useRef<EditorPlayback>(null);
+  const mcpConnected = useEditorCommands({ store, job, workspace, runtime, playback, exportModel, settingsOpen });
 
   const { state, dispatch, saveError, loadError, retryLoad, isDirty, sourceStatus, flush, ready } = store;
   const project = state.project;
@@ -118,7 +85,8 @@ export function WorkspaceShell({ runtime }: WorkspaceShellProps): ReactElement {
       ? { kind: 'saving' }
       : { kind: 'saved' };
 
-  const statuses = stepStatuses(project, exportModel.result !== null);
+  const [initialSection, setInitialSection] = useState<SettingsSectionId>('general');
+  const aiJob = job.job?.kind === 'transcribe' || job.job?.kind === 'translate' ? job.job : null;
   const sourceMissing = source !== null && (sourceStatus === 'missing' || sourceStatus === 'changed');
 
   // Drops wait while the editor is not ready or another layer (dialog, settings) is on top.
@@ -129,6 +97,7 @@ export function WorkspaceShell({ runtime }: WorkspaceShellProps): ReactElement {
     <div className="app-shell">
       <TopBar
         clipName={clipName}
+        mcpConnected={mcpConnected}
         save={save}
         onRetrySave={() => void flush()}
         canUndo={state.past.length > 0}
@@ -137,13 +106,14 @@ export function WorkspaceShell({ runtime }: WorkspaceShellProps): ReactElement {
         onRedo={() => dispatch({ type: 'history/redo' })}
         onOpenVideo={workspace.openVideo}
         openVideoDisabled={!ready}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={() => {
+          setInitialSection('general');
+          setSettingsOpen(true);
+        }}
         onExport={exportModel.openDialog}
         exportDisabled={source === null || busy}
         exportDisabledReason={source === null ? t('shell.top.noClip') : undefined}
       />
-
-      <StepIndicator statuses={statuses} onSelect={(step) => focusStep(step, source !== null)} />
 
       {sourceMissing && <SourceBanner onFind={workspace.relinkVideo} />}
 
@@ -190,19 +160,25 @@ export function WorkspaceShell({ runtime }: WorkspaceShellProps): ReactElement {
           </div>
         ) : source ? (
           <EditorPage
+            key={source.inputPath}
+            aiJob={aiJob}
+            playbackRef={playback}
             store={store}
             settings={runtime.settings}
             workspace={workspace}
             busy={busy}
             exportNeedsTranslation={exportNeedsTranslation}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={(section = 'connectors') => {
+              setInitialSection(section);
+              setSettingsOpen(true);
+            }}
           />
         ) : (
           <EmptyState onOpenVideo={workspace.openVideo} ffmpeg={ffmpeg} />
         )}
       </main>
 
-      {(job.job || workspace.jobResult) && (
+      {!aiJob && (job.job || workspace.jobResult) && (
         <div className="app-jobs">
           <JobBar
             job={job.job}
@@ -263,6 +239,7 @@ export function WorkspaceShell({ runtime }: WorkspaceShellProps): ReactElement {
 
       <SettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen}>
         <SettingsPage
+          initialSection={initialSection}
           settings={runtime.settings}
           providers={runtime.providers}
           allProviders={runtime.allProviders}

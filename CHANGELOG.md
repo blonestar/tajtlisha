@@ -6,6 +6,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-20
+
+### Added
+- Transcribe and translate a clip in one action. The AI panel shows progress for each step and keeps the transcript if you cancel translation.
+- Move and resize captions on a full-width audio waveform. Zoom in, snap to audio boundaries, replay a caption or loop it while fine-tuning the timing.
+- Search both languages and filter the caption list to rows that need review.
+- Local [MCP server](https://github.com/blonestar/tajtlisha/blob/v0.11.0/docs/mcp.md) for live editing, AI jobs, caption review, preview and export from a trusted desktop agent.
+- Volume slider and mute button in the preview transport bar. The level is remembered between sessions, and M toggles mute.
+
+### Changed
+- Linux and Windows packages now include FFmpeg `N-129410-g7deb6639f9`.
+- The editor places the video on the left and Captions, AI tools and Style on the right. Playback and trimming controls span the workspace below both panels.
+- New clips open in AI tools. After processing, the editor shows the original and translation together for each caption.
+
+### Fixed
+- The preview played with no sound on Linux with PipeWire 1.6. Electron 31 sent only silence to the sound server; the app now uses Electron 45.
+
 ## [0.10.0] - 2026-10-29
 
 ### Added
@@ -204,7 +221,8 @@ Settings and restarts, and there are Windows and Linux installers with in-app up
 - Default OpenAI transcription model does not return timestamps.
 - Opening Settings discards the current project.
 
-[Unreleased]: https://github.com/blonestar/tajtlisha/compare/v0.10.0...develop
+[Unreleased]: https://github.com/blonestar/tajtlisha/compare/v0.11.0...develop
+[0.11.0]: https://github.com/blonestar/tajtlisha/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/blonestar/tajtlisha/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/blonestar/tajtlisha/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/blonestar/tajtlisha/compare/v0.7.1...v0.8.0

@@ -48,3 +48,37 @@ export function ticksFor(durationMs: number, stepMs: number): number[] {
   }
   return ticks;
 }
+
+/** Bound a drag to the gap between adjacent captions. Preserve duration for whole-block moves. */
+export function dragCaption(row: TrimRange, edge: TrimHandle | 'move', delta: number, bounds: TrimRange): TrimRange {
+  const length = row.endMs - row.startMs;
+  const min = Math.min(length, MIN_TRIM_MS);
+  if (length <= 0 || bounds.endMs - bounds.startMs < min) return row;
+  if (edge === 'move') {
+    if (bounds.endMs - bounds.startMs < length) return row;
+    const startMs = clamp(row.startMs + delta, bounds.startMs, bounds.endMs - length);
+    return { startMs, endMs: startMs + length };
+  }
+  if (edge === 'start') {
+    if (row.endMs - min < bounds.startMs) return row;
+    return { startMs: clamp(row.startMs + delta, bounds.startMs, row.endMs - min), endMs: row.endMs };
+  }
+  if (row.startMs + min > bounds.endMs) return row;
+  return { startMs: row.startMs, endMs: clamp(row.endMs + delta, row.startMs + min, bounds.endMs) };
+}
+
+/** Nearby transitions between quiet and audible bins. Snap only within the visual tolerance. */
+export function snapTime(ms: number, duration: number, peaks: Uint8Array, tolerance: number): number {
+  if (!peaks.length || duration <= 0 || tolerance <= 0) return ms;
+  const unit = duration / peaks.length;
+  const pos = Math.round(ms / unit);
+  const radius = Math.ceil(tolerance / unit);
+  for (let n = 0; n <= radius; n++) {
+    for (const i of [pos - n, pos + n]) {
+      if (i > 0 && i < peaks.length && (peaks[i] > 3) !== (peaks[i - 1] > 3) && Math.abs(ms - i * unit) <= tolerance) {
+        return Math.round(i * unit);
+      }
+    }
+  }
+  return ms;
+}

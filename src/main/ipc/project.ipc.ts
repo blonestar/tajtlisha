@@ -10,7 +10,7 @@ import type { MainStrings } from '../i18n';
 import { defaultStatFile, type ProjectStore, type StatFile } from '../project/project-store';
 import type { PreviewProxyCache } from '../project/preview-proxy-cache';
 import { KnownSources, requireKnownSource } from '../project/known-sources';
-import { validateProjectDocument } from '../project/project-schema';
+import { validateProjectDocument } from '../../shared/project-schema';
 import {
   invalidInput,
   requireFiniteNumber,
@@ -26,7 +26,7 @@ export type ProjectIpcDeps = {
   ipc: IpcRegistrar;
   jobs: JobRegistry;
   dialogs: Pick<DesktopDialogs, 'showOpenDialog'>;
-  mediaService: Pick<MediaService, 'probe' | 'createPreviewProxy'>;
+  mediaService: Pick<MediaService, 'probe' | 'createPreviewProxy' | 'waveform'>;
   projectStore: Pick<ProjectStore, 'loadLast' | 'save'>;
   previewProxies: Pick<PreviewProxyCache, 'get'>;
   exporter: Pick<ProjectExportService, 'renderPreviewFrame'>;
@@ -50,7 +50,7 @@ export function registerProjectIpc({
   strings,
   sources,
   statFile = defaultStatFile
-}: ProjectIpcDeps): void {
+}: ProjectIpcDeps): (path: string) => Promise<ProjectSource> {
   ipc.handle(IPC_CHANNELS.projectSelectVideo, async () => {
     const s = await strings();
     const result = await dialogs.showOpenDialog({
@@ -70,8 +70,9 @@ export function registerProjectIpc({
    * Opens a video dropped onto the window. The path comes from the renderer's
    * File via webUtils in preload, so it is an OS path, never a renderer guess.
    */
-  ipc.handle(IPC_CHANNELS.projectOpenDroppedVideo, async (_event, payload: unknown) => {
-    const inputPath = requireString(payload, 'path');
+  ipc.handle(IPC_CHANNELS.projectOpenDroppedVideo, (_event, payload: unknown) => openLocalVideo(requireString(payload, 'path')));
+
+  async function openLocalVideo(inputPath: string): Promise<ProjectSource> {
     if (!isAbsolute(inputPath)) {
       throw new AppError('UNKNOWN', 'The dropped file path must be absolute.');
     }
@@ -86,7 +87,7 @@ export function registerProjectIpc({
     const source = await buildProjectSource(inputPath);
     sources.remember(inputPath);
     return source;
-  });
+  }
 
   ipc.handle(IPC_CHANNELS.projectLoadLast, async () => {
     const result = await projectStore.loadLast();
@@ -124,11 +125,19 @@ export function registerProjectIpc({
     });
   });
 
+  ipc.handle(IPC_CHANNELS.projectWaveform, (event, payload: unknown) => {
+    const input = requireRecord(payload, 'request');
+    const inputPath = requireKnownSource(sources, requireString(input.inputPath, 'inputPath'));
+    return runJob(jobs, event.sender, requireJobId(input.jobId), ({ signal }) => mediaService.waveform(inputPath, signal));
+  });
+
   ipc.handle(IPC_CHANNELS.projectRenderPreviewFrame, (_event, payload: unknown): Promise<PreviewFrameResult> => {
     const request = toPreviewFrameRequest(payload);
     requireKnownSource(sources, request.inputPath);
     return exporter.renderPreviewFrame(request);
   });
+
+  return openLocalVideo;
 
   /** Builds the source record for the import: probed size and duration plus file size and mtime for change detection. */
   async function buildProjectSource(inputPath: string): Promise<ProjectSource> {

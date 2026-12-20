@@ -1,6 +1,7 @@
 import type { FocusEvent, KeyboardEvent, MouseEvent, ReactElement, ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import RotateCcw from 'lucide-react/dist/esm/icons/rotate-ccw.js';
 import GitMerge from 'lucide-react/dist/esm/icons/git-merge.js';
 import Plus from 'lucide-react/dist/esm/icons/plus.js';
 import Scissors from 'lucide-react/dist/esm/icons/scissors.js';
@@ -38,6 +39,8 @@ export type CaptionTableProps = {
   onUpdate(id: string, patch: CaptionPatch): void;
   onInsertAfter(id: string): void;
   onSplit(id: string): void;
+  onReplay?(id: string): void;
+  mergeableIds?: ReadonlySet<string>;
   onMerge(id: string): void;
   onDelete(id: string): void;
   onNudge(id: string, deltaMs: number, edge: CaptionEdge): void;
@@ -81,6 +84,8 @@ export function CaptionTable({
   onUpdate,
   onInsertAfter,
   onSplit,
+  onReplay,
+  mergeableIds,
   onMerge,
   onDelete,
   onNudge,
@@ -192,7 +197,7 @@ export function CaptionTable({
           {captions.map((caption, index) => {
             const isActive = caption.id === activeCaptionId;
             const isSelected = caption.id === selectedCaptionId;
-            const isLast = index === captions.length - 1;
+            const canMerge = mergeableIds?.has(caption.id) ?? index < captions.length - 1;
             const isStale = staleIds.has(caption.id);
             const originalLong = overlongLines(caption.original, maxCharsPerLine);
             const translationLong = overlongLines(caption.translation, maxCharsPerLine);
@@ -318,6 +323,9 @@ export function CaptionTable({
                   </td>
                 )}
                 <td className="caption-col-actions">
+                  {onReplay && <button type="button" className="btn btn-icon btn-ghost replay"
+                    title={t('studio.replay')} aria-label={t('studio.replay')} onClick={() => onReplay(caption.id)}>
+                    <RotateCcw size={16}/></button>}
                   <div className="caption-row-actions">
                     <button
                       type="button"
@@ -340,9 +348,9 @@ export function CaptionTable({
                     <button
                       type="button"
                       className="btn btn-icon btn-sm"
-                      title={t(isLast ? 'captions.actions.mergeUnavailable' : 'captions.actions.merge')}
+                      title={t(!canMerge ? 'captions.actions.mergeUnavailable' : 'captions.actions.merge')}
                       aria-label={t('captions.actions.merge')}
-                      disabled={isLast}
+                      disabled={!canMerge}
                       onClick={() => onMerge(caption.id)}
                     >
                       <GitMerge aria-hidden="true" size={14} />

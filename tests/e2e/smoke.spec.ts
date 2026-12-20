@@ -28,9 +28,12 @@ test('launches Tajtlisha, shows the empty state and opens Settings as an overlay
     const window = await app.firstWindow();
     await expect
       .poll(() =>
-        window.evaluate(
-          () => typeof (globalThis as { tajtlisha?: { project?: { selectVideo?: unknown } } }).tajtlisha?.project?.selectVideo
-        )
+        window
+          .evaluate(
+            () => typeof (globalThis as { tajtlisha?: { project?: { selectVideo?: unknown } } }).tajtlisha?.project?.selectVideo
+          )
+          // The first window can still be on its initial blank page; loading the renderer destroys that context.
+          .catch(() => 'loading')
       )
       .toBe('function');
     expect(
@@ -194,5 +197,84 @@ test('seeks an opened video and toggles playback with a click on the frame', asy
     await app.close();
     rmSync(tempFolder, { force: true, recursive: true });
     rmSync(userDataDir, { force: true, recursive: true });
+  }
+});
+
+test('shows decoded audio, edits the first caption on the timeline and zooms the track', async () => {
+  const temp = mkdtempSync(join(tmpdir(), 'tajtlisha-timeline-'));
+  const inputPath = join(temp, 'tone.mp4');
+  execFileSync('ffmpeg', [
+    '-v', 'error', '-f', 'lavfi', '-i', 'color=size=320x180:rate=24',
+    '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=16000', '-t', '8',
+    '-c:v', 'libx264', '-c:a', 'aac', inputPath
+  ]);
+  const app = await electron.launch({
+    args: [resolve('out/main/index.js'), '--mute-audio'],
+    env: { ...process.env, TAJTLISHA_USER_DATA_DIR: temp }
+  });
+  try {
+    const page = await app.firstWindow();
+    await app.evaluate(({ dialog }, sourcePath) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [sourcePath] });
+    }, inputPath);
+    await page.locator('.empty-open').click({ force: true });
+    const video = page.locator('video');
+    const mute = page.locator('.studio-player .video-preview-volume button');
+    await expect(mute).toBeVisible();
+    await page.keyboard.press('m');
+    await expect(video).toHaveJSProperty('muted', true);
+    await expect(mute).toHaveAttribute('aria-pressed', 'true');
+    await mute.click({ force: true });
+    await expect(video).toHaveJSProperty('muted', false);
+
+    const wave = page.locator('canvas.waveform');
+    await expect(wave).toBeVisible();
+    await expect.poll(() => wave.evaluate((el: HTMLCanvasElement) => {
+      const pixels = el.getContext('2d')!.getImageData(0, 0, el.width, el.height).data;
+      return pixels.filter((_, i) => i % 4 === 3 && pixels[i] > 0).length;
+    })).toBeGreaterThan(1000);
+
+    await page.locator('.generate-actions > button').click({ force: true });
+    const original = page.locator('textarea[data-column=original]');
+    await original.fill('Test');
+    const block = page.locator('.trim-caption');
+    await expect(block).toHaveText('Test');
+    await expect(page.locator('.subtitle-text')).toHaveText('Test');
+    const track = (await page.locator('.trim-track').boundingBox())!;
+    const drag = async (fraction: number, dx: number) => {
+      const box = (await block.boundingBox())!;
+      const x = box.x + box.width * fraction;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + dx, y, { steps: 6 });
+      await page.mouse.up();
+    };
+    await drag(0.5, track.width / 4);
+    await expect.poll(async () => (await block.boundingBox())!.x).toBeCloseTo(track.x + track.width / 4, -1);
+    await drag(0.99, track.width / 8);
+    await expect.poll(async () => (await block.boundingBox())!.width).toBeCloseTo(track.width * 3 / 8, -1);
+    await page.keyboard.press('Control+z');
+    await expect.poll(async () => (await block.boundingBox())!.width).toBeCloseTo(track.width / 4, -1);
+    // Cross the end twice. The next animation frame must still run after the first wrap.
+    const loop = page.getByRole('button', { name: /^(Loop caption|Ponavljaj titl|Понављај титл)$/ });
+    await loop.click({ force: true });
+    await expect(loop).toHaveAttribute('aria-pressed', 'true');
+    for (let i = 0; i < 2; i++) {
+      await video.evaluate((el: HTMLVideoElement) => { el.currentTime = 3.96; });
+      await expect.poll(() => video.evaluate((el: HTMLVideoElement) =>
+        !el.paused && el.currentTime >= 1.99 && el.currentTime < 3
+      )).toBe(true);
+    }
+    await page.locator('.transport-play').click({ force: true });
+    await loop.click({ force: true });
+    await page.locator('.studio-zoom button').last().click({ force: true });
+    await expect.poll(async () => (await block.boundingBox())!.width).toBeCloseTo(track.width / 2, -1);
+    await page.locator('.studio-tabs button').last().click({ force: true });
+    await expect(page.locator('.style-presets')).toBeVisible();
+    await expect(page.locator('video')).toBeVisible();
+  } finally {
+    await app.close();
+    rmSync(temp, { recursive: true, force: true });
   }
 });

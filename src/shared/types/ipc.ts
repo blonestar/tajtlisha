@@ -31,6 +31,10 @@ import type { UpdateState } from './updates';
  * forwards exactly these. Keep in sync with TajtlishaApi below.
  */
 export const IPC_CHANNELS = {
+  editorRequest: 'editor:request',
+  editorReady: 'editor:ready',
+  editorConnected: 'editor:connected',
+  editorReply: 'editor:reply',
   settingsGet: 'settings:get',
   settingsUpdate: 'settings:update',
   settingsReset: 'settings:reset',
@@ -47,6 +51,7 @@ export const IPC_CHANNELS = {
   projectLoadLast: 'project:loadLast',
   projectSave: 'project:save',
   projectCreatePreviewProxy: 'project:createPreviewProxy',
+  projectWaveform: 'project:waveform',
   projectRenderPreviewFrame: 'project:renderPreviewFrame',
 
   workflowTranscribe: 'workflow:transcribe',
@@ -89,7 +94,18 @@ export type QuitReadyResult = {
   detail?: string;
 };
 
+export type EditorRequest = {
+  id: string;
+  command: import('./mcp').ToolRequest;
+  source?: ProjectSource;
+};
+
+export type EditorReply = { result: unknown } | { error: string };
+
 export type TajtlishaApi = {
+  editor: {
+    onRequest(handler: (request: EditorRequest) => Promise<unknown>, onConnected: (connected: boolean) => void): () => void;
+  };
   settings: {
     get(): Promise<AppSettings>;
     update(patch: Partial<AppSettings>): Promise<AppSettings>;
@@ -129,6 +145,7 @@ export type TajtlishaApi = {
      * Renders one frame of the source at `atMs` with the exact export ASS
      * pipeline (pixel-accurate preview). Returns a PNG data URL.
      */
+    waveform(request: { jobId: string; inputPath: string }): Promise<Uint8Array>;
     renderPreviewFrame(request: {
       inputPath: string;
       atMs: number;

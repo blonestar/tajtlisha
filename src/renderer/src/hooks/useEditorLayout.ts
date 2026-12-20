@@ -5,11 +5,11 @@ import {
   captionsFractionFor,
   captionsWidthBounds,
   captionsWidthPx,
-  clampStyleDrawerPx,
+  clampTimelinePx,
   loadEditorLayout,
   saveEditorLayout,
-  styleDrawerBounds,
-  styleDrawerPx,
+  timelineBounds,
+  timelinePx,
   type EditorLayout
 } from './editorLayout';
 
@@ -27,11 +27,10 @@ export type SplitSize = {
 
 export type EditorLayoutControls = {
   workspaceRef: RefObject<HTMLDivElement | null>;
-  sideRef: RefObject<HTMLElement | null>;
   /** False until the workspace has a width. Until then the grid uses its CSS fallback. */
   measured: boolean;
   captions: SplitSize;
-  styleDrawer: SplitSize;
+  timeline: SplitSize;
 };
 
 type Measured = { width: number; height: number };
@@ -54,26 +53,13 @@ export function useEditorLayout(): EditorLayoutControls {
   const layoutRef = useRef(layout);
 
   const workspaceRef = useRef<HTMLDivElement>(null);
-  const sideRef = useRef<HTMLElement>(null);
   const [measured, setMeasured] = useState<Measured>({ width: 0, height: 0 });
   const measuredRef = useRef(measured);
 
   useLayoutEffect(() => {
-    // Fixed parts of the side column: the preview head, the trim bar and the
-    // two column gaps around the preview. The rest is shared by the video,
-    // the splitter and the drawer.
-    function fixedSideHeight(side: HTMLElement): number {
-      const head = side.querySelector('.editor-preview-head')?.getBoundingClientRect().height ?? 0;
-      const trim = side.querySelector('.editor-trim')?.getBoundingClientRect().height ?? 0;
-      const gap = Number.parseFloat(getComputedStyle(side).rowGap) || 0;
-      return head + trim + 2 * gap;
-    }
-
     function measure(): void {
       const workspace = workspaceRef.current?.getBoundingClientRect();
-      const side = sideRef.current;
-      const sideHeight = side ? Math.max(0, side.getBoundingClientRect().height - fixedSideHeight(side)) : 0;
-      const next = { width: workspace?.width ?? 0, height: sideHeight };
+      const next = { width: workspace?.width ?? 0, height: workspace?.height ?? 0 };
       measuredRef.current = next;
       setMeasured((current) =>
         current.width === next.width && current.height === next.height ? current : next
@@ -88,11 +74,6 @@ export function useEditorLayout(): EditorLayoutControls {
 
     const observer = new ResizeObserver(measure);
     if (workspaceRef.current) observer.observe(workspaceRef.current);
-    if (sideRef.current) {
-      observer.observe(sideRef.current);
-      // The trim bar appears once a clip is loaded and changes the room left for the drawer.
-      for (const part of sideRef.current.querySelectorAll('.editor-preview-head, .editor-trim')) observer.observe(part);
-    }
     return () => observer.disconnect();
   }, []);
 
@@ -107,7 +88,7 @@ export function useEditorLayout(): EditorLayoutControls {
 
   const { width, height } = measured;
   const captionsBounds = captionsWidthBounds(width);
-  const drawerBounds = styleDrawerBounds(height);
+  const bounds = timelineBounds(height);
 
   const captions: SplitSize = {
     value: captionsWidthPx(layout.captionsFraction, width),
@@ -127,28 +108,27 @@ export function useEditorLayout(): EditorLayoutControls {
     }
   };
 
-  const styleDrawer: SplitSize = {
-    value: styleDrawerPx(layout.styleDrawerPx, height),
-    min: drawerBounds.min,
-    max: drawerBounds.max,
+  const timeline: SplitSize = {
+    value: timelinePx(layout.timelinePx, height),
+    min: bounds.min,
+    max: bounds.max,
     set: (heightPx) => {
       applyLayout({
         ...layoutRef.current,
-        styleDrawerPx: clampStyleDrawerPx(heightPx, measuredRef.current.height)
+        timelinePx: clampTimelinePx(heightPx, measuredRef.current.height)
       });
     },
     commit: persist,
     reset: () => {
-      applyLayout({ ...layoutRef.current, styleDrawerPx: DEFAULT_EDITOR_LAYOUT.styleDrawerPx });
+      applyLayout({ ...layoutRef.current, timelinePx: DEFAULT_EDITOR_LAYOUT.timelinePx });
       persist();
     }
   };
 
   return {
     workspaceRef,
-    sideRef,
     measured: width > 0,
     captions,
-    styleDrawer
+    timeline
   };
 }

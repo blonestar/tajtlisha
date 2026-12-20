@@ -20,7 +20,7 @@
 
 .app-main {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 0;
   overflow: hidden;
   padding: var(--space-3);
@@ -83,7 +83,7 @@
   padding: 0 var(--space-5);
 }
 
-/* ---- Top bar (48 px) ---- */
+/* ---- Top bar ---- */
 
 .topbar {
   align-items: center;
@@ -92,6 +92,7 @@
   display: flex;
   gap: var(--space-4);
   height: var(--topbar-height);
+  flex: none;
   min-width: 0;
   padding: 0 var(--space-3);
 }
@@ -112,13 +113,21 @@
   flex: none;
   font-size: var(--text-sm);
   font-weight: 700;
-  height: 22px;
+  height: 27px;
   justify-content: center;
-  width: 22px;
+  width: 27px;
 }
 .topbar-app {
   flex: none;
+  font-size: 16px;
   font-weight: 700;
+}
+.mcp-connected {
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  color: var(--success);
+  font-size: var(--text-sm);
+  padding: 1px 5px;
 }
 .topbar-separator {
   background: var(--border-strong);
@@ -186,85 +195,6 @@
 }
 .btn-update.is-downloading svg {
   animation: spin 1.2s linear infinite;
-}
-
-/* ---- Workflow steps (34 px) ---- */
-
-.steps {
-  align-items: center;
-  background: var(--bg);
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  flex: none;
-  height: 34px;
-  padding: 0 var(--space-3);
-}
-.steps-list {
-  align-items: center;
-  display: flex;
-  gap: 0;
-  list-style: none;
-  margin: 0;
-  min-width: 0;
-  overflow: hidden;
-  padding: 0;
-}
-.step {
-  align-items: center;
-  display: flex;
-  min-width: 0;
-}
-.step + .step::before {
-  background: var(--border-strong);
-  content: '';
-  height: 1px;
-  margin: 0 var(--space-2);
-  width: 22px;
-}
-.step-button {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-sm);
-  color: var(--text-faint);
-  cursor: pointer;
-  display: inline-flex;
-  font-size: var(--text-sm);
-  gap: var(--space-2);
-  height: 26px;
-  padding: 0 var(--space-2);
-  white-space: nowrap;
-}
-.step-button:hover {
-  background: var(--surface-2);
-}
-.step-number {
-  align-items: center;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  display: inline-flex;
-  font-size: var(--text-xs);
-  height: 18px;
-  justify-content: center;
-  width: 18px;
-}
-.step.is-done .step-button {
-  color: var(--text-muted);
-}
-.step.is-done .step-number {
-  background: var(--success-soft);
-  border-color: transparent;
-  color: var(--success);
-}
-.step.is-current .step-button {
-  color: var(--text);
-  font-weight: 700;
-}
-.step.is-current .step-number {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
-  font-weight: 700;
 }
 
 /* ---- Source banner ---- */
@@ -380,13 +310,11 @@
   overflow-wrap: anywhere;
 }
 
-/* ---- Editor workspace: captions and AI steps left, preview right ---- */
-
-/* Three tracks: captions, the 12 px splitter, preview. The inline template from EditorPage (captions width in px) replaces the fallback once the width is measured. */
+/* ---- Editor ---- */
 .editor-workspace {
   display: grid;
   gap: 0;
-  grid-template-columns: minmax(0, 58fr) 12px minmax(320px, 42fr);
+  grid-template-columns: minmax(0, 60fr) 12px minmax(0, 40fr);
   height: 100%;
   min-height: 0;
   min-width: 0;
@@ -471,9 +399,7 @@ body.is-resizing-row video {
 .editor-column-main {
   gap: 0;
 }
-.editor-generate {
-  flex: none;
-}
+
 
 .editor-captions {
   display: flex;
@@ -503,12 +429,15 @@ body.is-resizing-row video {
 }
 
 .editor-preview-head {
+  padding: 8px 14px 0;
+  min-height: 44px;
   align-items: center;
   display: flex;
   flex: none;
   gap: var(--space-2);
   justify-content: space-between;
 }
+.preview-resolution { margin-left: auto; font-size: var(--text-sm); }
 .editor-preview-head .segmented button {
   min-width: 96px;
 }
@@ -516,51 +445,9 @@ body.is-resizing-row video {
 .editor-preview {
   display: grid;
   flex: 1 1 0;
-  min-height: 220px;
+  min-height: 0;
   overflow: hidden;
 }
-/* With the style drawer open the video may get smaller, so the drawer stays usable in short windows. */
-.editor-column-side.has-style-drawer .editor-preview {
-  min-height: 160px;
-}
-.editor-trim {
-  flex: none;
-}
-.editor-column-side > .style-drawer {
-  border-top: 1px solid var(--border);
-  flex: none;
-  max-height: 46%;
-  min-height: 0;
-  overflow-y: auto;
-}
-/* An explicit height from the horizontal splitter replaces the percentage cap.
-   It never shrinks below that height; a column too short for it scrolls instead. */
-.editor-column-side > .style-drawer.style-drawer-sized {
-  flex: none;
-  max-height: none;
-}
-/* Small window at a large UI zoom: the side column scrolls rather than cutting
-   off the trim controls or the style drawer. */
-.editor-column-side {
-  overflow-x: hidden;
-  overflow-y: auto;
-  padding: var(--space-2) var(--space-3) 0;
-}
-/* Negative margins pull the splitter into the column's 8 px gaps, so the space between the panels stays 12 px. */
-.editor-column-side > .split-handle-horizontal {
-  margin: calc(var(--space-2) * -1) 0;
-}
-
-/* The preview timecode stays on one line in the narrow preview column. */
-.editor-preview .video-preview-time .mono {
-  white-space: nowrap;
-}
-
-/* Focus targets from the step indicator are containers, not controls. */
-[data-step-target]:focus {
-  outline: none;
-}
-
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -641,4 +528,82 @@ body.is-resizing-row video {
 }
 .settings-overlay:focus {
   outline: none;
+}
+
+.editor-workspace { overflow: auto; }
+.editor-column-main { overflow: hidden; }
+.editor-video:fullscreen { background: var(--bg); }
+.editor-video:fullscreen .editor-preview-head { align-self: flex-end; }
+.studio-tabs, .studio-tools, .studio-tools label, .studio-controls, .studio-edit, .studio-zoom {
+  display: flex;
+  align-items: center;
+}
+.studio-tabs {
+  border-bottom: 1px solid var(--border);
+  flex: none;
+}
+.studio-tabs button {
+  align-items: center;
+  justify-content: center;
+  display: flex;
+  gap: 8px;
+  height: 48px;
+  flex: 1;
+  font-weight: 600;
+  background: transparent;
+  color: var(--text-muted);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+}
+.studio-tabs button:hover:enabled { background: var(--surface-2); }
+.studio-tabs button:disabled { opacity: .55; cursor: default; }
+.studio-tabs button[aria-pressed=true] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.studio-tools {
+  padding: 5px 12px;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.studio-tools label {
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px;
+  background: var(--surface-1);
+  border-radius: var(--radius);
+}
+.studio-tools input { width: 100%; min-width: 0; background: transparent; color: var(--text); border: none; }
+.editor-workspace .btn[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); }
+.editor-column-main .style-drawer { overflow: auto; border: 0; background: transparent; }
+.editor-column-main .style-drawer-toggle { display: none; }
+.editor-column-main .style-presets { grid-template-columns: repeat(4, minmax(0,1fr)); }
+.editor-workspace > .split-handle-horizontal, .editor-trim { grid-column: 1/-1; }
+.editor-trim { min-height: 0; display: flex; flex-direction: column; overflow: auto; }
+.studio-controls {
+  border-bottom: 1px solid var(--border);
+  justify-content: space-between;
+  padding: 0 16px 6px;
+  flex: none;
+}
+.studio-edit, .studio-zoom { gap: 4px; }
+.studio-edit .btn { padding-inline: 8px; }
+.studio-player { flex: 1; }
+.studio-player .video-preview-transport { padding: 0 12px; gap: 8px; }
+.studio-player .transport-play { width: 36px; height: 36px; border-radius: 50%; }
+.studio-player .video-preview-time { flex: 0 0 auto; margin-right: auto; }
+.studio-player .video-preview-transport > button:first-child { margin-left: auto; }
+@media (max-width: 1140px) {
+  .studio-controls { padding-inline: 5px; }
+  .studio-player .video-preview-transport { gap: 3px; padding-inline: 4px; }
+  .studio-player .video-preview-volume-slider { width: 60px; }
+  .studio-edit .btn { padding-inline: 4px; }
+}
+@media (max-width: 970px) {
+  .studio-controls { flex-wrap: wrap; }
+  .studio-player { order: -1; flex-basis: 100%; }
 }

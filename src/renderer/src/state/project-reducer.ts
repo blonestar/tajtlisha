@@ -43,7 +43,8 @@ export type ProjectAction =
    * Not undoable. Clears history, captions and the video context, since they
    * belong to the old video. Relink keeps them.
    */
-  | { type: 'source/set'; source: ProjectSource }
+  | { type: 'source/set'; source: ProjectSource; newProjectId?: string }
+  | { type: 'project/commit'; project: ProjectDocument }
   /**
    * Not undoable. Replaces the video but keeps captions, translations and
    * metadata. Trim is clamped to the new duration. Used when the saved video was
@@ -129,10 +130,14 @@ export function projectReducer(state: ProjectState, action: ProjectAction): Proj
       return { ...state, project: { ...project, source: { ...project.source, fileUrl: action.fileUrl } } };
     }
 
+    case 'project/commit':
+      return applyEdit(state, action.project);
+
     case 'source/set': {
       const source = { ...action.source, durationMs: toMs(action.source.durationMs) };
       const next: ProjectDocument = {
         ...project,
+        id: action.newProjectId ?? project.id,
         source,
         trim: { startMs: 0, endMs: source.durationMs },
         captions: []
@@ -164,6 +169,7 @@ export function projectReducer(state: ProjectState, action: ProjectAction): Proj
       const next: ProjectDocument = { ...project, captions: sortCaptions(action.captions.map(normalizeCaptionTiming)) };
       if (action.sourceLanguage !== undefined) next.sourceLanguage = action.sourceLanguage;
       if (action.transcription !== undefined) next.transcription = action.transcription;
+      next.previewTrack = 'original';
       // The new captions were not produced by the last translation run.
       delete next.translationLanguage;
       return applyEdit(state, next);
@@ -193,7 +199,7 @@ export function projectReducer(state: ProjectState, action: ProjectAction): Proj
       const languageChanged = translationLanguage !== project.translationLanguage;
 
       if (!changed && !languageChanged) return state;
-      const next: ProjectDocument = { ...project, captions };
+      const next: ProjectDocument = { ...project, captions, previewTrack: translations.size ? 'translation' : project.previewTrack };
       if (translationLanguage === undefined) delete next.translationLanguage;
       else next.translationLanguage = translationLanguage;
       return applyEdit(state, next);
@@ -239,7 +245,11 @@ export function projectReducer(state: ProjectState, action: ProjectAction): Proj
         original: '',
         translation: ''
       };
-      return applyEdit(state, { ...project, captions: sortCaptions([...project.captions, caption]) });
+      return applyEdit(state, {
+        ...project,
+        previewTrack: project.captions.length ? project.previewTrack : 'original',
+        captions: sortCaptions([...project.captions, caption])
+      });
     }
 
     case 'caption/split': {
