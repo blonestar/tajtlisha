@@ -112,7 +112,7 @@ creates a desktop and a Start menu shortcut named `Tajtlisha`.
 Windows has no system ffmpeg, so the app ships its own ffmpeg and ffprobe. Linux ships them too, so the AppImage
 does not depend on the host.
 
-- Source: BtbN/FFmpeg-Builds, release `autobuild-2026-10-21-13-06`, FFmpeg `N-127900-ge2798d5cad`, `gpl-shared`
+- Source: BtbN/FFmpeg-Builds, release `autobuild-2026-11-30-12-45`, FFmpeg `N-129410-g7deb6639f9`, `gpl-shared`
   variant. The shared build is about 40% smaller than the static `gpl` build, which repeats the codebase in ffmpeg
   and ffprobe. Linux installs ~206 MB; Windows ~195 MB.
 - `scripts/fetch-ffmpeg.mjs` downloads the pinned archives, checks their sha256, and writes `vendor/ffmpeg/<platform>-x64/`
