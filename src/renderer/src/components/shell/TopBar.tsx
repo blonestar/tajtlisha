@@ -15,6 +15,7 @@ export type SaveState = { kind: 'saved' } | { kind: 'saving' } | { kind: 'error'
 export type TopBarProps = {
   /** File name of the open clip, or null when no clip is open. */
   clipName: string | null;
+  mcpConnected?: boolean;
   save: SaveState;
   onRetrySave: () => void;
   canUndo: boolean;
@@ -41,6 +42,7 @@ export function withShortcut(label: string, keys: string): string {
  */
 export function TopBar({
   clipName,
+  mcpConnected,
   save,
   onRetrySave,
   canUndo,
@@ -64,6 +66,7 @@ export function TopBar({
           T
         </span>
         <span className="topbar-app">{t('app.name')}</span>
+        {mcpConnected && <span className="mcp-connected" title={t('shell.top.agentConnected')}>{t('shell.top.mcp')}</span>}
         <span className="topbar-separator" aria-hidden="true" />
         <span className={clipName ? 'topbar-clip' : 'topbar-clip is-empty'} title={clipName ?? undefined}>
           {clipName ?? t('shell.top.noClip')}

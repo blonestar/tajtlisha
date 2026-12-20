@@ -6,7 +6,8 @@ import FileVideo from 'lucide-react/dist/esm/icons/file-video.js';
 import X from 'lucide-react/dist/esm/icons/x.js';
 import type { TajtlishaApi } from '../../../../shared/types/ipc';
 import { SettingsPage, type SettingsSectionId } from '../../pages/SettingsPage';
-import { EditorPage } from '../../pages/EditorPage';
+import { useEditorCommands } from '../../hooks/useEditorCommands';
+import { EditorPage, type EditorPlayback } from '../../pages/EditorPage';
 import type { AppRuntime } from '../../hooks/useAppRuntime';
 import { useExportDialog } from '../../hooks/useExportDialog';
 import { useFileDrop } from '../../hooks/useFileDrop';
@@ -45,6 +46,9 @@ export function WorkspaceShell({ runtime }: WorkspaceShellProps): ReactElement {
   const exportModel = useExportDialog({ store, settings: runtime.settings, job });
   const ffmpeg = useFfmpegStatus();
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const playback = useRef<EditorPlayback>(null);
+  const mcpConnected = useEditorCommands({ store, job, workspace, runtime, playback, exportModel, settingsOpen });
 
   const { state, dispatch, saveError, loadError, retryLoad, isDirty, sourceStatus, flush, ready } = store;
   const project = state.project;
@@ -93,6 +97,7 @@ export function WorkspaceShell({ runtime }: WorkspaceShellProps): ReactElement {
     <div className="app-shell">
       <TopBar
         clipName={clipName}
+        mcpConnected={mcpConnected}
         save={save}
         onRetrySave={() => void flush()}
         canUndo={state.past.length > 0}
@@ -157,6 +162,7 @@ export function WorkspaceShell({ runtime }: WorkspaceShellProps): ReactElement {
           <EditorPage
             key={source.inputPath}
             aiJob={aiJob}
+            playbackRef={playback}
             store={store}
             settings={runtime.settings}
             workspace={workspace}

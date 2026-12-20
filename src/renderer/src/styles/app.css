@@ -122,6 +122,13 @@
   font-size: 16px;
   font-weight: 700;
 }
+.mcp-connected {
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  color: var(--success);
+  font-size: var(--text-sm);
+  padding: 1px 5px;
+}
 .topbar-separator {
   background: var(--border-strong);
   flex: none;
@@ -589,12 +596,11 @@ body.is-resizing-row video {
 .studio-player .video-preview-transport { padding: 0 12px; gap: 8px; }
 .studio-player .transport-play { width: 36px; height: 36px; border-radius: 50%; }
 .studio-player .video-preview-time { flex: 0 0 auto; margin-right: auto; }
-.studio-player .volume { width: 86px; accent-color: var(--accent); }
 .studio-player .video-preview-transport > button:first-child { margin-left: auto; }
 @media (max-width: 1140px) {
   .studio-controls { padding-inline: 5px; }
   .studio-player .video-preview-transport { gap: 3px; padding-inline: 4px; }
-  .studio-player .volume { width: 60px; }
+  .studio-player .video-preview-volume-slider { width: 60px; }
   .studio-edit .btn { padding-inline: 4px; }
 }
 @media (max-width: 970px) {

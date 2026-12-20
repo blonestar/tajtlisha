@@ -28,9 +28,12 @@ test('launches Tajtlisha, shows the empty state and opens Settings as an overlay
     const window = await app.firstWindow();
     await expect
       .poll(() =>
-        window.evaluate(
-          () => typeof (globalThis as { tajtlisha?: { project?: { selectVideo?: unknown } } }).tajtlisha?.project?.selectVideo
-        )
+        window
+          .evaluate(
+            () => typeof (globalThis as { tajtlisha?: { project?: { selectVideo?: unknown } } }).tajtlisha?.project?.selectVideo
+          )
+          // The first window can still be on its initial blank page; loading the renderer destroys that context.
+          .catch(() => 'loading')
       )
       .toBe('function');
     expect(
@@ -215,6 +218,15 @@ test('shows decoded audio, edits the first caption on the timeline and zooms the
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [sourcePath] });
     }, inputPath);
     await page.locator('.empty-open').click({ force: true });
+    const video = page.locator('video');
+    const mute = page.locator('.studio-player .video-preview-volume button');
+    await expect(mute).toBeVisible();
+    await page.keyboard.press('m');
+    await expect(video).toHaveJSProperty('muted', true);
+    await expect(mute).toHaveAttribute('aria-pressed', 'true');
+    await mute.click({ force: true });
+    await expect(video).toHaveJSProperty('muted', false);
+
     const wave = page.locator('canvas.waveform');
     await expect(wave).toBeVisible();
     await expect.poll(() => wave.evaluate((el: HTMLCanvasElement) => {
@@ -245,7 +257,6 @@ test('shows decoded audio, edits the first caption on the timeline and zooms the
     await page.keyboard.press('Control+z');
     await expect.poll(async () => (await block.boundingBox())!.width).toBeCloseTo(track.width / 4, -1);
     // Cross the end twice. The next animation frame must still run after the first wrap.
-    const video = page.locator('video');
     const loop = page.getByRole('button', { name: /^(Loop caption|Ponavljaj titl|Понављај титл)$/ });
     await loop.click({ force: true });
     await expect(loop).toHaveAttribute('aria-pressed', 'true');

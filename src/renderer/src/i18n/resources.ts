@@ -27,8 +27,6 @@ const baseResources = {
         out: 'Zoom out',
         in: 'Zoom in',
         replay: 'Replay caption',
-        volume: 'Volume',
-        mute: 'Mute',
         wave: 'Audio waveform',
         noWave: 'Waveform unavailable'
       },
@@ -318,8 +316,6 @@ const baseResources = {
         out: 'Umanji',
         in: 'Uvećaj',
         replay: 'Ponovi titl',
-        volume: 'Jačina zvuka',
-        mute: 'Isključi zvuk',
         wave: 'Talasni prikaz zvuka',
         noWave: 'Talasni prikaz nije dostupan'
       },
@@ -610,8 +606,6 @@ const baseResources = {
         out: 'Умањи',
         in: 'Увећај',
         replay: 'Понови титл',
-        volume: 'Јачина звука',
-        mute: 'Искључи звук',
         wave: 'Таласни приказ звука',
         noWave: 'Таласни приказ није доступан'
       },

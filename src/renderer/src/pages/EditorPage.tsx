@@ -15,7 +15,7 @@ import { useWaveform } from '../components/preview/Waveform';
 import type { ActiveJob } from '../state/useJobRunner';
 import { ProcessingPanel } from '../components/workflow/ProcessingPanel';
 import type { ReactElement } from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useImperativeHandle, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import CircleAlert from 'lucide-react/dist/esm/icons/circle-alert.js';
 import X from 'lucide-react/dist/esm/icons/x.js';
@@ -53,7 +53,12 @@ import { findActiveCaption, isBlockingCaptionIssue, rowsNeedingTranslation } fro
 import { clampShiftAll, MIN_INSERT_ROOM_MS } from '../state/project-reducer';
 import type { ProjectStore } from '../state/useProjectStore';
 
+export type EditorPlayback = Pick<VideoPreviewHandle, 'play' | 'pause' | 'seek'> & {
+  status: () => { atMs: number; playing: boolean };
+};
+
 export type EditorPageProps = {
+  playbackRef?: React.Ref<EditorPlayback>;
   store: ProjectStore;
   settings: AppSettings;
   workspace: Workspace;
@@ -66,6 +71,7 @@ export type EditorPageProps = {
 };
 
 export function EditorPage({
+  playbackRef,
   store,
   settings,
   workspace,
@@ -81,6 +87,13 @@ export function EditorPage({
 
   const videoRef = useRef<VideoPreviewHandle>(null);
   const playhead = usePlayhead(project.trim.startMs);
+  const [playing, setPlaying] = useState(false);
+  useImperativeHandle(playbackRef, () => ({
+    play: () => videoRef.current?.play(),
+    pause: () => videoRef.current?.pause(),
+    seek: (atMs) => videoRef.current?.seek(atMs),
+    status: () => ({ atMs: playhead.timeRef.current, playing })
+  }), [playhead.timeRef, playing]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [exact, setExact] = useState<ExactFrame | null>(null);
   const [exactBusy, setExactBusy] = useState(false);
@@ -92,7 +105,6 @@ export function EditorPage({
   const [zoom, setZoom] = useState(1);
   const [snap, setSnap] = useState(false);
   const [trimOpen, setTrimOpen] = useState(false);
-  const [playing, setPlaying] = useState(false);
   const [loopId, setLoopId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -109,9 +121,8 @@ export function EditorPage({
     setReview(false);
   }, [hasRows, project.transcription]);
   useEffect(() => {
-    if (aiJob) setPanel('ai');
-    else if (workspace.jobResult?.kind === 'translate' && workspace.jobResult.status === 'done') setPanel('captions');
-  }, [aiJob?.id, workspace.jobResult]);
+    if (workspace.jobResult?.kind === 'translate' && workspace.jobResult.status === 'done') setPanel('captions');
+  }, [workspace.jobResult]);
   const layout = useEditorLayout();
 
   const inputPath = source?.inputPath ?? null;
@@ -192,7 +203,7 @@ export function EditorPage({
     return project.captions.filter((row) => pending.has(row.id) && row.original.trim()).length;
   }, [project]);
 
-  // Playback and frame keys. Space pauses or plays; arrows step frames; J/K/L are the common editor keys.
+  // Playback and frame keys. Space pauses or plays; arrows step frames; J/K/L are the common editor keys; M mutes.
   const seekBy = useCallback(
     (deltaMs: number) => {
       const handle = videoRef.current;
@@ -212,7 +223,8 @@ export function EditorPage({
     { key: 'ArrowLeft', shift: true, handler: () => seekBy(-1000) },
     { key: 'ArrowRight', shift: true, handler: () => seekBy(1000) },
     { key: 'j', handler: () => seekBy(-1000) },
-    { key: 'l', handler: () => seekBy(1000) }
+    { key: 'l', handler: () => seekBy(1000) },
+    { key: 'm', handler: () => videoRef.current?.toggleMute() }
   ]);
 
   function seekTo(ms: number): void {

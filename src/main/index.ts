@@ -20,6 +20,7 @@ import { isProviderEnabled } from '../shared/ai-providers';
 import { mainStringsFor, resolveMainLanguage } from './i18n';
 import { JobRegistry } from './jobs/job-registry';
 import { MediaService } from './media';
+import { registerEditorBridge } from './mcp/bridge';
 import { createLocalMediaProtocol } from './media/local-media-protocol';
 import { KnownSources } from './project/known-sources';
 import { PreviewProxyCache } from './project/preview-proxy-cache';
@@ -35,6 +36,24 @@ import { createDefaultUpdateService, scheduleAutoChecks } from './updater';
 if (process.env.TAJTLISHA_USER_DATA_DIR) {
   app.setPath('userData', process.env.TAJTLISHA_USER_DATA_DIR);
 }
+
+// A launcher attaches to this profile's existing editor, including unsaved edits.
+const pipeArg = '--tajtlisha-mcp=';
+const mcpPipe = process.argv.find((arg) => arg.startsWith(pipeArg))?.slice(pipeArg.length) ?? '';
+if (!app.requestSingleInstanceLock({ mcpPipe })) app.exit(0);
+const pendingPipes = [mcpPipe];
+let attachEditor: ((pipe: string) => void) | undefined;
+app.on('second-instance', (_event, _args, _cwd, data) => {
+  const pipe = (data as { mcpPipe?: string })?.mcpPipe;
+  if (typeof pipe === 'string' && pipe) {
+    if (attachEditor) attachEditor(pipe);
+    else pendingPipes.push(pipe);
+  } else {
+    const window = BrowserWindow.getAllWindows()[0];
+    if (window?.isMinimized()) window.restore();
+    window?.focus();
+  }
+});
 
 const isDev = Boolean(process.env.ELECTRON_RENDERER_URL);
 const localMediaProtocol = createLocalMediaProtocol();
@@ -177,7 +196,7 @@ app.whenReady().then(async () => {
 
   registerSettingsIpc({ ipc, settingsStore });
   registerAiIpc({ ipc, registry: aiRegistry });
-  registerProjectIpc({
+  const openVideo = registerProjectIpc({
     ipc,
     jobs,
     dialogs,
@@ -189,6 +208,8 @@ app.whenReady().then(async () => {
     strings,
     sources
   });
+  attachEditor = registerEditorBridge(ipc, openVideo);
+  pendingPipes.splice(0).forEach(attachEditor);
   registerWorkflowIpc({ ipc, jobs, workflow, sources });
   registerJobsIpc({ ipc, jobs });
   registerExportIpc({ ipc, jobs, exporter, dialogs, shell: desktopShell, strings, sources });
