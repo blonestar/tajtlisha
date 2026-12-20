@@ -28,14 +28,15 @@ describe.skipIf(!available)('video preview with real ffmpeg', () => {
     const source = join(dir, 'delayed.mp4');
     await run('ffmpeg', [
       '-v', 'error', '-f', 'lavfi', '-i', 'color=size=320x180:rate=24:duration=2',
-      '-itsoffset', '1', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1',
+      // Leave room for AAC padding so the video sets the two-second duration on every FFmpeg build.
+      '-itsoffset', '1', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=0.8',
       '-c:v', 'mpeg4', '-c:a', 'aac', source
     ]);
     const media = new MediaService(ffmpeg);
     const peaks = await media.waveform(source);
     expect(peaks).toHaveLength(400);
     expect(Math.max(...peaks.slice(0, 180))).toBeLessThanOrEqual(1);
-    expect(Math.max(...peaks.slice(220, 380))).toBeGreaterThan(8);
+    expect(Math.max(...peaks.slice(220, 340))).toBeGreaterThan(8);
     await expect(media.waveform(source, AbortSignal.abort())).rejects.toMatchObject({ code: 'JOB_CANCELED' });
   });
 
