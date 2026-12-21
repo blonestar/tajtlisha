@@ -130,6 +130,7 @@ export function useProjectStore(options: UseProjectStoreOptions): ProjectStore {
   }, [writePending]);
 
   const dispatch = useCallback((action: ProjectAction) => {
+    if (action.type === 'project/replace' && !action.project.source) setSourceStatus(null);
     if (action.type === 'source/set' || action.type === 'source/relink') {
       // A new or relinked video is playable, so a missing/changed warning no longer applies.
       setSourceStatus((current) => (current === null ? null : 'ok'));

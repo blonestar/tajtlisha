@@ -8,6 +8,7 @@ import LoaderCircle from 'lucide-react/dist/esm/icons/loader-circle.js';
 import Redo2 from 'lucide-react/dist/esm/icons/redo-2.js';
 import Settings from 'lucide-react/dist/esm/icons/settings.js';
 import Undo2 from 'lucide-react/dist/esm/icons/undo-2.js';
+import X from 'lucide-react/dist/esm/icons/x.js';
 import { UpdateButton } from './UpdateButton';
 
 export type SaveState = { kind: 'saved' } | { kind: 'saving' } | { kind: 'error'; message: string };
@@ -22,6 +23,7 @@ export type TopBarProps = {
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
+  onCloseVideo: () => void;
   onOpenVideo: () => void;
   /** True while the saved project is still loading. Opening a video then would be replaced by the load. */
   openVideoDisabled?: boolean;
@@ -49,6 +51,7 @@ export function TopBar({
   canRedo,
   onUndo,
   onRedo,
+  onCloseVideo,
   onOpenVideo,
   openVideoDisabled = false,
   onOpenSettings,
@@ -71,6 +74,17 @@ export function TopBar({
         <span className={clipName ? 'topbar-clip' : 'topbar-clip is-empty'} title={clipName ?? undefined}>
           {clipName ?? t('shell.top.noClip')}
         </span>
+        {clipName && (
+          <button
+            type="button"
+            className="btn btn-icon btn-sm btn-ghost"
+            title={t('shell.top.closeVideo')}
+            aria-label={t('shell.top.closeVideo')}
+            onClick={onCloseVideo}
+          >
+            <X aria-hidden="true" size={14} />
+          </button>
+        )}
       </div>
 
       <div className="topbar-status" role="status" aria-live="polite">

@@ -48,7 +48,7 @@ export function validateProjectDocument(value: unknown): ProjectDocument {
     id,
     revision: doc.integer(input.revision, 'project.revision', 0, Number.MAX_SAFE_INTEGER),
     source: input.source === null ? null : readSource(doc, input.source),
-    trim: readRange(doc, input.trim, 'project.trim'),
+    trim: readRange(doc, input.trim, 'project.trim', input.source === null),
     targetLanguage: doc.string(input.targetLanguage, 'project.targetLanguage', MAX_LANGUAGE),
     captions: readCaptions(doc, input.captions),
     style: readStyle(doc, input.style),
@@ -91,9 +91,10 @@ function readSource(doc: Reader, value: unknown): ProjectSource {
   };
 }
 
-function readRange(doc: Reader, value: unknown, path: string): { startMs: number; endMs: number } {
+function readRange(doc: Reader, value: unknown, path: string, allowEmpty: boolean): { startMs: number; endMs: number } {
   const input = doc.object(value, path);
   const startMs = doc.number(input.startMs, `${path}.startMs`, { min: 0 });
+  if (allowEmpty && startMs === 0 && input.endMs === 0) return { startMs, endMs: 0 };
   const endMs = doc.number(input.endMs, `${path}.endMs`, { min: 0, exclusiveMin: true });
   if (endMs <= startMs) throw invalid(path);
   return { startMs, endMs };

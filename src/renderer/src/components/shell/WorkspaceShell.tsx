@@ -104,6 +104,7 @@ export function WorkspaceShell({ runtime }: WorkspaceShellProps): ReactElement {
         canRedo={state.future.length > 0}
         onUndo={() => dispatch({ type: 'history/undo' })}
         onRedo={() => dispatch({ type: 'history/redo' })}
+        onCloseVideo={() => workspace.closeVideo(exportModel.currentVersionExported)}
         onOpenVideo={workspace.openVideo}
         openVideoDisabled={!ready}
         onOpenSettings={() => {
@@ -178,7 +179,7 @@ export function WorkspaceShell({ runtime }: WorkspaceShellProps): ReactElement {
         )}
       </main>
 
-      {!aiJob && (job.job || workspace.jobResult) && (
+      {source && !aiJob && (job.job || workspace.jobResult) && (
         <div className="app-jobs">
           <JobBar
             job={job.job}
