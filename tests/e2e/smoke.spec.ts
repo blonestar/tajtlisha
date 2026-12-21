@@ -49,6 +49,13 @@ test('launches Tajtlisha, shows the empty state and opens Settings as an overlay
     const settings = window.getByRole('dialog');
     await expect(settings).toBeVisible();
 
+    await settings.getByRole('button', { name: /^(Changelog|Istorija izmena|Историја измена)$/ }).click({ force: true });
+    const releases = settings.locator('details');
+    await expect(settings.locator('details[open]')).toHaveCount(1);
+    await expect(releases.first().locator('li').first()).toBeVisible();
+    await releases.nth(1).locator('summary').click({ force: true });
+    await expect(releases.nth(1).locator('li').first()).toBeVisible();
+
     await window.keyboard.press('Escape');
     await expect(settings).toHaveCount(0);
     await expect(emptyCard).toBeVisible();

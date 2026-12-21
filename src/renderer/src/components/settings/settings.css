@@ -583,3 +583,39 @@
   border-color: var(--accent);
   color: var(--bg);
 }
+
+.settings-changelog details {
+  border-bottom: 1px solid var(--border);
+}
+.settings-changelog summary {
+  cursor: pointer;
+  padding: var(--space-3) var(--space-2);
+  border-radius: var(--radius);
+}
+.settings-changelog summary:hover,
+.settings-changelog details[open] summary {
+  background: var(--surface-2);
+}
+.settings-changelog summary::marker {
+  color: var(--accent);
+}
+.settings-changelog time {
+  float: right;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.settings-changelog ul {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-3);
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.settings-changelog li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: start;
+  justify-items: start;
+}
