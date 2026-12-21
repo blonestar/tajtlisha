@@ -1,5 +1,7 @@
 import Cable from 'lucide-react/dist/esm/icons/cable.js';
 import { McpSection } from '../components/settings/McpSection';
+import History from 'lucide-react/dist/esm/icons/history.js';
+import { ChangelogSection } from '../components/settings/ChangelogSection';
 import AudioLines from 'lucide-react/dist/esm/icons/audio-lines.js';
 import FolderOpen from 'lucide-react/dist/esm/icons/folder-open.js';
 import Stamp from 'lucide-react/dist/esm/icons/stamp.js';
@@ -45,7 +47,7 @@ type SettingsPageProps = {
   onClose?: () => void;
 };
 
-export type SettingsSectionId = 'general' | 'mcp' | 'connectors' | 'transcription' | 'translation' | 'summary' | 'export' | 'logo' | 'about';
+export type SettingsSectionId = 'general' | 'connectors' | 'mcp' | 'transcription' | 'translation' | 'summary' | 'export' | 'logo' | 'changelog' | 'about';
 
 const sections: { id: SettingsSectionId; icon: typeof Settings }[] = [
   { id: 'general', icon: Settings },
@@ -56,6 +58,7 @@ const sections: { id: SettingsSectionId; icon: typeof Settings }[] = [
   { id: 'summary', icon: ScrollText },
   { id: 'export', icon: FolderOpen },
   { id: 'logo', icon: Stamp },
+  { id: 'changelog', icon: History },
   { id: 'about', icon: Info }
 ];
 
@@ -151,6 +154,7 @@ export function SettingsPage({
             ) : null}
             {section === 'export' ? <ExportSection settings={settings} onSettingsChange={onSettingsChange} /> : null}
             {section === 'logo' ? <LogoSection settings={settings} onSettingsChange={onSettingsChange} /> : null}
+            {section === 'changelog' ? <ChangelogSection /> : null}
             {section === 'about' ? <AboutSection settings={settings} onSettingsChange={onSettingsChange} /> : null}
           </div>
         </div>

@@ -38,6 +38,7 @@ describe('Settings tabs', () => {
       'Summary',
       'Export',
       'Logo',
+      'Changelog',
       'About'
     ]);
   });

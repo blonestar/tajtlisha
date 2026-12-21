@@ -58,7 +58,15 @@ const baseResources = {
           summary: 'Summary',
           export: 'Export',
           logo: 'Logo',
+          changelog: 'Changelog',
           about: 'About'
+        },
+        changelog: {
+          Added: 'Feature',
+          Fixed: 'Fix',
+          Changed: 'Change',
+          Security: 'Security',
+          'Known issues': 'Known issue'
         },
         general: {
           uiLanguage: 'Interface language',
@@ -351,7 +359,15 @@ const baseResources = {
           summary: 'Sažetak',
           export: 'Izvoz',
           logo: 'Logo',
+          changelog: 'Istorija izmena',
           about: 'O programu'
+        },
+        changelog: {
+          Added: 'Novina',
+          Fixed: 'Ispravka',
+          Changed: 'Izmena',
+          Security: 'Bezbednost',
+          'Known issues': 'Poznat problem'
         },
         general: {
           uiLanguage: 'Jezik interfejsa',
@@ -645,7 +661,15 @@ const baseResources = {
           summary: 'Сажетак',
           export: 'Извоз',
           logo: 'Лого',
+          changelog: 'Историја измена',
           about: 'О програму'
+        },
+        changelog: {
+          Added: 'Новина',
+          Fixed: 'Исправка',
+          Changed: 'Измена',
+          Security: 'Безбедност',
+          'Known issues': 'Познат проблем'
         },
         general: {
           uiLanguage: 'Језик интерфејса',
