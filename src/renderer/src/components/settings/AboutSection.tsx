@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import ExternalLink from 'lucide-react/dist/esm/icons/external-link.js';
-import { APP_AUTHOR, REPOSITORY_URL } from '../../../../shared/app-links';
+import { APP_AUTHOR } from '../../../../shared/app-links';
 import type { AppSettings } from '../../../../shared/types/settings';
 import { FfmpegPanel } from './FfmpegPanel';
 import { useAppInfo } from './hooks';
@@ -46,12 +46,13 @@ export function AboutSection({ settings, onSettingsChange }: AboutSectionProps):
       <SettingsRow label={t('settings.about.sourceCode')}>
         <button
           type="button"
-          className="btn btn-ghost btn-sm"
+          role="link"
+          className="btn btn-ghost btn-sm repository-link"
           title={t('settings.about.openRepository')}
           onClick={() => void window.tajtlisha?.app?.openRepository?.().catch(() => undefined)}
         >
           <ExternalLink size={14} aria-hidden="true" />
-          <span className="mono">{REPOSITORY_URL.replace(/^https:\/\//, '')}</span>
+          {t('settings.about.repositoryLink')}
         </button>
       </SettingsRow>
 
