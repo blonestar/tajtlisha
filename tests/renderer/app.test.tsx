@@ -36,6 +36,7 @@ describe('App shell', () => {
     expect(await screen.findByDisplayValue('Zdravo svima')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Danas idemo na more')).toBeInTheDocument();
     expect(document.querySelector('.topbar-clip')?.textContent).toBe('intro.mp4');
+    expect(document.querySelector('.topbar-clip')).toHaveAttribute('title', SOURCE.inputPath);
   });
 
   it('keeps edits on cancel and saves a fresh empty project on close', async () => {
@@ -164,6 +165,7 @@ describe('App shell', () => {
     await waitFor(() => expect(screen.queryByText('The video file was moved or changed.')).toBeNull());
     expect(screen.getByDisplayValue('Zdravo svima')).toBeInTheDocument();
     expect(document.querySelector('.topbar-clip')?.textContent).toBe('moved.mp4');
+    expect(document.querySelector('.topbar-clip')).toHaveAttribute('title', '/clips/moved.mp4');
   });
 
   it('transcribes into empty captions and sends the line limit for the frame', async () => {
