@@ -76,9 +76,13 @@ export abstract class LocalCliProvider implements AiProvider {
       .map((model) => ({ ...model, available: model.available ?? true }));
   }
 
+  protected findExecutable(): Promise<string | null> {
+    return resolveCliExecutable(this.cliName, this.resolveDeps);
+  }
+
   /** Finds the CLI and reads its version. Null when it is missing or `--version` fails. */
   async detectLocalCli(): Promise<{ path: string; version: string } | null> {
-    const executable = await resolveCliExecutable(this.cliName, this.resolveDeps);
+    const executable = await this.findExecutable();
     if (!executable) {
       return null;
     }
@@ -110,7 +114,7 @@ export abstract class LocalCliProvider implements AiProvider {
 
   /** The executable path, or PROVIDER_NOT_CONNECTED when the CLI is not installed. */
   protected async requireExecutable(): Promise<string> {
-    const executable = await resolveCliExecutable(this.cliName, this.resolveDeps);
+    const executable = await this.findExecutable();
     if (!executable) {
       throw new AppError('PROVIDER_NOT_CONNECTED', `${this.displayName} was not found on this computer.`);
     }

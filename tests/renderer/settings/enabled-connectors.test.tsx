@@ -66,6 +66,21 @@ function openConnectors(props: PageProps): void {
 }
 
 describe('Enabled connectors section', () => {
+  it('offers Cursor login and cloud API independently and explains remote processing', () => {
+    openConnectors({
+      providers: [openAiOn],
+      allProviders: [
+        openAiOn,
+        { ...claudeOff, id: 'cursor_cli', displayName: 'Cursor CLI (local)' },
+        { ...openRouterOff, id: 'cursor', displayName: 'Cursor Cloud API' }
+      ]
+    });
+    expect(screen.getByRole('checkbox', { name: 'Cursor CLI (local)' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Cursor Cloud API' })).not.toBeChecked();
+    expect(screen.getByText(/agent login/)).toBeVisible();
+    expect(screen.getByText(/Archived chats/)).toBeVisible();
+  });
+
   it('lists every connector with a checkbox, Claude Code off and OpenAI on by default', () => {
     openConnectors({
       settings: withConnector({ enabledProviders: { openrouter: false } }),

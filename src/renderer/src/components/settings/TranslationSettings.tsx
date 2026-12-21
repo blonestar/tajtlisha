@@ -93,13 +93,15 @@ export function TranslationSettings({
         </SettingsRow>
       ) : null}
 
-      <SettingsRow label={t('settings.ai.textEffort')} htmlFor="settings-text-effort" hint={t('settings.ai.textEffortHint')}>
-        <EffortSelect
-          id="settings-text-effort"
-          value={connector.textReasoningEffort}
-          onChange={(textReasoningEffort) => updateConnector({ textReasoningEffort })}
-        />
-      </SettingsRow>
+      {textId !== 'cursor' && textId !== 'cursor_cli' ? (
+        <SettingsRow label={t('settings.ai.textEffort')} htmlFor="settings-text-effort" hint={t('settings.ai.textEffortHint')}>
+          <EffortSelect
+            id="settings-text-effort"
+            value={connector.textReasoningEffort}
+            onChange={(textReasoningEffort) => updateConnector({ textReasoningEffort })}
+          />
+        </SettingsRow>
+      ) : null}
 
       <SettingsRow label={t('settings.captions.polish')} labelId="settings-polish" hint={t(`settings.captions.polishHint.${polishMode}`)}>
         <SegmentedControl<PolishMode>

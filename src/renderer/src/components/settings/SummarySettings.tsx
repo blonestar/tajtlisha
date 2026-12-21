@@ -86,13 +86,15 @@ export function SummarySettings({ settings, providers = [], onSettingsChange, on
         onListModels={onListModels}
       />
 
-      <SettingsRow label={t('settings.summary.effort')} htmlFor="settings-summary-effort" hint={t('settings.summary.effortHint')}>
-        <EffortSelect
-          id="settings-summary-effort"
-          value={summary.reasoningEffort}
-          onChange={(reasoningEffort) => updateSummary({ reasoningEffort })}
-        />
-      </SettingsRow>
+      {roles.summaryId !== 'cursor' && roles.summaryId !== 'cursor_cli' ? (
+        <SettingsRow label={t('settings.summary.effort')} htmlFor="settings-summary-effort" hint={t('settings.summary.effortHint')}>
+          <EffortSelect
+            id="settings-summary-effort"
+            value={summary.reasoningEffort}
+            onChange={(reasoningEffort) => updateSummary({ reasoningEffort })}
+          />
+        </SettingsRow>
+      ) : null}
 
       <SummaryPromptRow systemPrompt={summary.systemPrompt} onCommit={(systemPrompt) => updateSummary({ systemPrompt })} />
     </>

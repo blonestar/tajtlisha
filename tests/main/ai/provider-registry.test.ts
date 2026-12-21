@@ -30,7 +30,7 @@ describe('AI provider registry', () => {
   it('lists every connector with truthful capability flags, Claude Code (local) included in every build', async () => {
     const providers = await createRegistry().listProviders();
 
-    expect(providers.map((provider) => provider.id)).toEqual(['openai', 'openrouter', 'codex_cli', 'claude_code_cli']);
+    expect(providers.map((provider) => provider.id)).toEqual(['openai', 'openrouter', 'codex_cli', 'claude_code_cli', 'cursor_cli', 'cursor']);
     expect(providers.find((provider) => provider.id === 'claude_code_cli')).toMatchObject({
       displayName: 'Claude Code (local)',
       authModes: ['local_cli'],
