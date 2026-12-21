@@ -182,7 +182,8 @@ describe('about section', () => {
     openSection('About');
 
     expect(await screen.findByText('Bojan')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /github\.com\/blonestar\/tajtlisha/ }));
+    expect(screen.queryByText(/github\.com/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'GitHub repo' }));
 
     await waitFor(() => expect(onOpenRepository).toHaveBeenCalledTimes(1));
   });
