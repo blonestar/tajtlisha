@@ -72,6 +72,8 @@ const baseResources = {
           noProviders: 'No AI providers are available in this version.',
           enabledConnectors: 'Enabled connectors',
           enabledConnectorsHint: 'Turned-off connectors are hidden everywhere and never run.',
+          cursorCliNote: 'Install Cursor CLI and run “agent login”. The CLI sends text to Cursor in Ask mode.',
+          cursorApiNote: 'A Cursor user API key starts a cloud agent without a repository for each text request. Usage may incur charges. Archived chats retain the text.',
           claudeCodeWarning:
             "Claude Code uses your Claude subscription through the claude CLI installed on this computer. Anthropic's terms may not allow subscription use from third-party apps, and Anthropic may limit or close your account. Turning this on is your own decision and responsibility; Tajtlisha takes no responsibility for any consequences.",
           providerAndModel: 'Provider and model',
@@ -361,6 +363,8 @@ const baseResources = {
           noProviders: 'Ni jedan AI provajder nije dostupan u ovoj verziji.',
           enabledConnectors: 'Uključeni konektori',
           enabledConnectorsHint: 'Isključeni konektori su skriveni svuda i nikad se ne pokreću.',
+          cursorCliNote: 'Instalirajte Cursor CLI i pokrenite „agent login“. CLI šalje tekst Cursor-u u režimu Ask.',
+          cursorApiNote: 'Uz korisnički API ključ za Cursor, svaki tekstualni zahtev pokreće agenta u oblaku bez repozitorijuma. Korišćenje može da se naplati. Tekst ostaje u arhiviranim razgovorima.',
           claudeCodeWarning:
             'Claude Code koristi vašu Claude pretplatu preko claude CLI-ja instaliranog na ovom računaru. Anthropic-ovi uslovi možda ne dozvoljavaju korišćenje pretplate iz aplikacija trećih strana i Anthropic može da ograniči ili ugasi vaš nalog. Uključivanje je vaša odluka i vaša odgovornost; Tajtlisha ne snosi odgovornost ni za kakve posledice.',
           providerAndModel: 'Provajder i model',
@@ -651,6 +655,8 @@ const baseResources = {
           noProviders: 'Ни један AI провајдер није доступан у овој верзији.',
           enabledConnectors: 'Укључени конектори',
           enabledConnectorsHint: 'Искључени конектори су скривени свуда и никад се не покрећу.',
+          cursorCliNote: 'Инсталирајте Cursor CLI и покрените „agent login“. CLI шаље текст Cursor-у у режиму Ask.',
+          cursorApiNote: 'Уз кориснички API кључ за Cursor, сваки текстуални захтев покреће агента у облаку без репозиторијума. Коришћење може да се наплати. Текст остаје у архивираним разговорима.',
           claudeCodeWarning:
             'Claude Code користи вашу Claude претплату преко claude CLI-ја инсталираног на овом рачунару. Anthropic-ови услови можда не дозвољавају коришћење претплате из апликација трећих страна и Anthropic може да ограничи или угаси ваш налог. Укључивање је ваша одлука и ваша одговорност; Tajtlisha не сноси одговорност ни за какве последице.',
           providerAndModel: 'Провајдер и модел',

@@ -41,7 +41,7 @@ OpenRouter takodje ima STT endpoint za transkripciju:
 - OpenRouter ima runtime tok za transkripciju preko `/api/v1/audio/transcriptions`, kao i translation/polish preko `/api/v1/chat/completions`.
 - Settings ucitava OpenAI poznate modele i OpenRouter katalog modela za odgovarajuce capability-je.
 - Za OpenAI i OpenRouter API key je jedini podrzani auth tok. ChatGPT/Codex login se ne koristi za OpenAI API pozive.
-- Za tekst postoje i lokalni CLI provider-i (Codex CLI, Claude Code, experimental). Oni koriste login svog CLI-ja, a ne API key. Vidi "Lokalni CLI provider-i" ispod.
+- Za tekst postoje i lokalni CLI provider-i (Codex CLI, Claude Code, Cursor, experimental). Oni koriste login svog CLI-ja, a ne API key. Vidi "Lokalni CLI provider-i" ispod.
 
 ## Auth strategija
 
@@ -80,15 +80,16 @@ OpenRouter je API provider preko Bearer token-a. Koristi se kao alternativni pro
 
 ## Lokalni CLI provider-i (experimental)
 
-Dva provider-a pokrecu AI CLI koji je instaliran na korisnikovom racunaru i koriste njegov login (ChatGPT ili Claude pretplatu), umesto API key-a:
+Lokalni provider-i pokrecu instalirani CLI i koriste njegovu prijavu:
 
 - `codex_cli`: "Codex CLI (local)", komanda `codex`.
 - `claude_code_cli`: "Claude Code (local)", komanda `claude`.
+- `cursor_cli`: "Cursor CLI (local)", komanda `cursor-agent` ili `agent`.
 
 Pravila:
 
 - Samo tekst: translation, subtitle polish (ukljucujuci transcript correction) i summary. Transkripcija nije podrzana (`transcription: false`), pa ovi provider-i ne mogu biti provider za transkripciju.
-- Oba imaju `authModes: ['local_cli']` i `experimental: true`. Nema tajne: nista se ne cuva u credential store-u, a "connected" znaci da je CLI pronadjen na racunaru.
+- Svi imaju `authModes: ['local_cli']` i `experimental: true`. Nema tajne: nista se ne cuva u credential store-u, a "connected" znaci da je CLI pronadjen na racunaru.
 - Tajtlisha nikad ne cita auth fajlove CLI-ja (`~/.codex/auth.json`, `~/.claude/*`). Samo pokrece binarni fajl.
 - Nalazenje izvrsne datoteke: svi direktorijumi iz `PATH`, pa fallback: `~/.local/bin`, `~/.claude/local`, `~/.npm-global/bin`, `~/.bun/bin`, `~/.volta/bin`, `/usr/local/bin`, `/opt/homebrew/bin` i `~/.nvm/versions/node/*/bin` (najnovija verzija prva). GUI-pokrenuta Electron aplikacija cesto nema korisnikov shell PATH, zato fallback postoji.
 - Na Windows-u traži se samo `<ime>.exe`. npm `.cmd` shim-ovi nisu podrzani (shell se ne koristi).
@@ -128,12 +129,30 @@ Privatnost i greske:
 - E-mail i organizacija iz `claude auth status` se nikad ne kopiraju u poruke ni logove.
 - Greske CLI-ja se mapiraju: rate/usage limit na `PROVIDER_RATE_LIMITED`, prijava ili unauthorized na `PROVIDER_AUTH_FAILED`, ostalo na `PROVIDER_REQUEST_FAILED`. Detalj je poslednjih 300 karaktera teksta CLI-ja, bez e-mail adresa. Ceo prompt se ne prikazuje.
 
+## Cursor
+
+Oba konektora su eksperimentalna, podrazumevano iskljucena i namenjena samo tekstu.
+U Settings > Connectors ukljuciti zeljeni konektor, pa ga izabrati za prevod ili sazetak.
+Oba salju tekst Cursoru. Koriste podesavanja rezonovanja izabranog modela.
+
+- `cursor_cli` koristi [Cursor CLI](https://cursor.com/install). Prijava je `agent login`.
+  Provera cita `isAuthenticated` iz `agent status --format json`, modeli dolaze iz `agent models`.
+  Zahtev ide preko stdin u `agent --print --mode ask --output-format text [--model ID]`.
+  Ask ogranicava izmene, ali nije garancija izolacije od lokalnih podataka.
+- `cursor` koristi [Cloud Agents API v1](https://docs.grok.com/build/agents-window/cloud-agent/api/endpoints.md)
+  direktno, sa korisnickim API kljucem u credential store-u. Provera i lista modela koriste
+  `GET /v1/models`. Svaki zahtev pokrece zasebnog agenta preko `POST /v1/agents` bez repozitorijuma
+  i okruzenja. Tajtlisha proverava `GET /v1/agents/{id}/runs/{runId}` i prihvata samo rezultat
+  zavrsenog posla (FINISHED). Nakon prekida ili isteka pet minuta pokusava da otkaze poznati
+  aktivni posao. Na kraju pokusava da arhivira agenta. Ako veza pukne, posao moze ostati aktivan.
+  Koriscenje moze da se naplati. Arhiviranje ne brise tekst iz razgovora.
+
 ## Provider capability model
 
 Svaki provider mora eksplicitno da prijavi sta podrzava.
 
 ```ts
-type AiProviderId = 'openai' | 'openrouter' | 'codex_cli' | 'claude_code_cli';
+type AiProviderId = 'openai' | 'openrouter' | 'codex_cli' | 'claude_code_cli' | 'cursor_cli' | 'cursor';
 
 type AuthMode =
   | 'oauth_or_chatgpt_login'

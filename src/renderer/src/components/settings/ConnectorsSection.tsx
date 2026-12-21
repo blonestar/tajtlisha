@@ -146,6 +146,9 @@ export function ConnectorsSection({
                 </label>
                 {provider.experimental ? <span className="badge badge-warning">{t('settings.ai.experimental')}</span> : null}
               </div>
+              {provider.id === 'cursor_cli' || provider.id === 'cursor' ? (
+                <p className="settings-row-hint">{t(provider.id === 'cursor' ? 'settings.ai.cursorApiNote' : 'settings.ai.cursorCliNote')}</p>
+              ) : null}
               {provider.id === CLAUDE_CODE_ID ? (
                 <div className="message message-warning connector-warning" role="note">
                   <TriangleAlert aria-hidden="true" size={16} />

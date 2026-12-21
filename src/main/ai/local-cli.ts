@@ -6,7 +6,7 @@ import { basename, delimiter, dirname, join, posix, win32, type PlatformPath } f
 import { AppError } from '../../shared/errors';
 
 /** Executables that local CLI providers run. Tajtlisha only spawns them; it never reads their auth files. */
-export type CliName = 'codex' | 'claude';
+export type CliName = 'codex' | 'claude' | 'cursor-agent' | 'agent';
 
 /** Timeouts in milliseconds. */
 export const CLI_TIMEOUT_MS = {

@@ -300,6 +300,11 @@
   display: grid;
   gap: var(--space-2);
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  margin-bottom: var(--space-4);
+}
+.settings-sheet .provider-cards + .settings-card > .settings-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
 }
 .settings-sheet .provider-card {
   align-items: stretch;
@@ -329,6 +334,9 @@
   gap: var(--space-2);
   justify-content: space-between;
   min-width: 0;
+}
+.settings-sheet .provider-card-state {
+  margin-top: auto;
 }
 .settings-sheet .provider-card-state code {
   color: var(--text-muted);
@@ -367,12 +375,20 @@
 /* Enabled connectors: one checkbox row per connector, with the Claude Code warning under its row. */
 .settings-sheet .connector-toggles {
   display: grid;
-  gap: var(--space-3);
+  margin-top: var(--space-3);
 }
 .settings-sheet .connector-toggle {
   display: grid;
   gap: var(--space-2);
   min-width: 0;
+  padding: var(--space-2) 0;
+}
+.settings-sheet .connector-toggle + .connector-toggle {
+  border-top: 1px solid var(--border);
+}
+.settings-sheet .connector-toggle > .settings-row-hint {
+  margin: 0;
+  padding-inline-start: calc(1em + var(--space-2));
 }
 .settings-sheet .connector-toggle-row {
   align-items: center;

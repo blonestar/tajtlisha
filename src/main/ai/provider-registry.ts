@@ -12,6 +12,7 @@ import type { CredentialStore } from '../credentials/credential-store';
 import { OpenAiProvider } from './openai-provider';
 import { OpenRouterProvider } from './openrouter-provider';
 import { CodexCliProvider } from './codex-cli-provider';
+import { CursorCliProvider, CursorProvider } from './cursor-provider';
 import { ClaudeCodeCliProvider } from './claude-code-cli-provider';
 import type {
   AiProvider,
@@ -203,7 +204,9 @@ export function createProviders(credentialStore: CredentialStore): AiProvider[] 
     new OpenAiProvider({ credentialStore }),
     new OpenRouterProvider({ credentialStore }),
     new CodexCliProvider(),
-    new ClaudeCodeCliProvider()
+    new ClaudeCodeCliProvider(),
+    new CursorCliProvider(),
+    new CursorProvider({ credentialStore })
   ];
 }
 

@@ -1001,7 +1001,7 @@ describe('workflow:transcribe correction validation', () => {
         ...transcribeRequest('job-1'),
         correction: { providerId: 'mystery', instructions: '' }
       })
-    ).rejects.toThrow('[UNKNOWN] providerId must be one of openai, openrouter, codex_cli, claude_code_cli.');
+    ).rejects.toThrow('[UNKNOWN] providerId must be one of openai, openrouter, codex_cli, claude_code_cli, cursor_cli, cursor.');
   });
 
   it('accepts a correction with a model and instructions', async () => {
