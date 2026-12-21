@@ -143,15 +143,13 @@
   white-space: nowrap;
 }
 .topbar-close {
-  background: var(--danger-soft);
-  border-color: var(--danger);
   flex: none;
-  height: 28px;
-  width: 28px;
+  height: 26px;
+  width: 26px;
 }
 .topbar-close:hover:not(:disabled) {
-  background: var(--danger);
-  color: var(--bg);
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 .topbar-clip.is-empty {
   color: var(--text-faint);
