@@ -19,6 +19,8 @@ function applyZoomFactor(factor: number): void {
 
 const api: TajtlishaApi = {
   editor: {
+    diagnostics: () => ipcRenderer.invoke(C.editorDiagnostics),
+    onDiagnostics: (handler) => subscribe(C.editorDiagnostics, handler),
     onRequest(handler, onConnected) {
       const disconnect = subscribe<boolean>(C.editorConnected, onConnected);
       const unsubscribe = subscribe<EditorRequest>(C.editorRequest, async (request) => {

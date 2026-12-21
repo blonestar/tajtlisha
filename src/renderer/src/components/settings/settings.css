@@ -584,6 +584,48 @@
   color: var(--bg);
 }
 
+.mcp-guide { margin: var(--space-3) 0; }
+.mcp-guide summary { cursor: pointer; }
+.mcp-guide pre {
+  user-select: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--surface-1);
+  padding: var(--space-3);
+}
+.mcp-call {
+  display: grid;
+  grid-template-columns: 8em 1fr auto;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+
+.mcp-section { line-height: 1.5; }
+.mcp-section > p:first-child { margin-top: 0; }
+.mcp-section ol { padding-inline-start: 1.4em; }
+.mcp-section li + li { margin-top: var(--space-1); }
+.mcp-section > [role="status"] { margin-inline-start: var(--space-2); }
+.mcp-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.mcp-example {
+  background: var(--surface-1);
+  border-inline-start: 2px solid var(--accent);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+}
+.mcp-example blockquote {
+  white-space: pre-line;
+  margin: var(--space-2) 0 0;
+  user-select: text;
+}
+.mcp-activity[data-active="true"] { color: var(--success); }
+
 .settings-changelog details {
   border-bottom: 1px solid var(--border);
 }

@@ -1,3 +1,4 @@
+import { mcpStrings } from './strings/mcp';
 import { captionsStrings } from './strings/captions';
 import { previewStrings } from './strings/preview';
 import { shellStrings } from './strings/shell';
@@ -51,6 +52,7 @@ const baseResources = {
         nav: {
           general: 'General',
           connectors: 'Connectors',
+          mcp: 'MCP',
           transcription: 'Transcription',
           translation: 'Translation',
           summary: 'Summary',
@@ -351,6 +353,7 @@ const baseResources = {
         nav: {
           general: 'Opšte',
           connectors: 'Konektori',
+          mcp: 'MCP',
           transcription: 'Transkripcija',
           translation: 'Prevod',
           summary: 'Sažetak',
@@ -652,6 +655,7 @@ const baseResources = {
         nav: {
           general: 'Опште',
           connectors: 'Конектори',
+          mcp: 'MCP',
           transcription: 'Транскрипција',
           translation: 'Превод',
           summary: 'Сажетак',
@@ -915,6 +919,7 @@ function withAreaStrings<L extends UiLang>(language: L) {
       ...baseResources[language].translation,
       preview: previewStrings[language],
       captions: captionsStrings[language],
+      mcp: mcpStrings[language],
       shell: shellStrings[language]
     }
   };
