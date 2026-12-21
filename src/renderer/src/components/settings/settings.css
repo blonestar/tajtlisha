@@ -88,6 +88,12 @@
   font-weight: 700;
   margin: 0 0 var(--space-3);
 }
+.settings-sheet .repository-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .settings-sheet .settings-subheading {
   color: var(--text-muted);
   font-size: var(--text-xs);
@@ -300,6 +306,11 @@
   display: grid;
   gap: var(--space-2);
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  margin-bottom: var(--space-4);
+}
+.settings-sheet .provider-cards + .settings-card > .settings-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
 }
 .settings-sheet .provider-card {
   align-items: stretch;
@@ -329,6 +340,9 @@
   gap: var(--space-2);
   justify-content: space-between;
   min-width: 0;
+}
+.settings-sheet .provider-card-state {
+  margin-top: auto;
 }
 .settings-sheet .provider-card-state code {
   color: var(--text-muted);
@@ -367,12 +381,20 @@
 /* Enabled connectors: one checkbox row per connector, with the Claude Code warning under its row. */
 .settings-sheet .connector-toggles {
   display: grid;
-  gap: var(--space-3);
+  margin-top: var(--space-3);
 }
 .settings-sheet .connector-toggle {
   display: grid;
   gap: var(--space-2);
   min-width: 0;
+  padding: var(--space-2) 0;
+}
+.settings-sheet .connector-toggle + .connector-toggle {
+  border-top: 1px solid var(--border);
+}
+.settings-sheet .connector-toggle > .settings-row-hint {
+  margin: 0;
+  padding-inline-start: calc(1em + var(--space-2));
 }
 .settings-sheet .connector-toggle-row {
   align-items: center;
@@ -560,4 +582,82 @@
   background: var(--accent);
   border-color: var(--accent);
   color: var(--bg);
+}
+
+.mcp-guide { margin: var(--space-3) 0; }
+.mcp-guide summary { cursor: pointer; }
+.mcp-guide pre {
+  user-select: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--surface-1);
+  padding: var(--space-3);
+}
+.mcp-call {
+  display: grid;
+  grid-template-columns: 8em 1fr auto;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+
+.mcp-section { line-height: 1.5; }
+.mcp-section > p:first-child { margin-top: 0; }
+.mcp-section ol { padding-inline-start: 1.4em; }
+.mcp-section li + li { margin-top: var(--space-1); }
+.mcp-section > [role="status"] { margin-inline-start: var(--space-2); }
+.mcp-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.mcp-example {
+  background: var(--surface-1);
+  border-inline-start: 2px solid var(--accent);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+}
+.mcp-example blockquote {
+  white-space: pre-line;
+  margin: var(--space-2) 0 0;
+  user-select: text;
+}
+.mcp-activity[data-active="true"] { color: var(--success); }
+
+.settings-changelog details {
+  border-bottom: 1px solid var(--border);
+}
+.settings-changelog summary {
+  cursor: pointer;
+  padding: var(--space-3) var(--space-2);
+  border-radius: var(--radius);
+}
+.settings-changelog summary:hover,
+.settings-changelog details[open] summary {
+  background: var(--surface-2);
+}
+.settings-changelog summary::marker {
+  color: var(--accent);
+}
+.settings-changelog time {
+  float: right;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.settings-changelog ul {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-3);
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.settings-changelog li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: start;
+  justify-items: start;
 }

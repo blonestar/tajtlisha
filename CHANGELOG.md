@@ -6,6 +6,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-21
+
+### Added
+- Settings > Changelog shows dated releases with category badges. The latest version opens by default.
+- Settings > MCP includes a setup guide, copyable configuration and example prompts. Connection diagnostics show the last connection time and the status of the last 30 calls in this session.
+- Cursor CLI and Cursor Cloud API are available for text tasks.
+- Close the current video without quitting the editor. Tajtlisha asks for confirmation when work is unfinished. Hover over the clip name to see its full path.
+
+### Changed
+- Settings > About now shows a short GitHub repository link. AI connector controls have more consistent spacing.
+
+### Fixed
+- The preview volume slider stays visible on wider windows.
+
+### Packaging
+- Linux and Windows packages include FFmpeg `N-129410-g7deb6639f9`.
+
 ## [0.11.0] - 2026-12-20
 
 ### Added
@@ -221,7 +238,8 @@ Settings and restarts, and there are Windows and Linux installers with in-app up
 - Default OpenAI transcription model does not return timestamps.
 - Opening Settings discards the current project.
 
-[Unreleased]: https://github.com/blonestar/tajtlisha/compare/v0.11.0...develop
+[Unreleased]: https://github.com/blonestar/tajtlisha/compare/v0.12.0...develop
+[0.12.0]: https://github.com/blonestar/tajtlisha/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/blonestar/tajtlisha/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/blonestar/tajtlisha/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/blonestar/tajtlisha/compare/v0.8.0...v0.9.0

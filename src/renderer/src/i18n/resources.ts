@@ -1,3 +1,4 @@
+import { mcpStrings } from './strings/mcp';
 import { captionsStrings } from './strings/captions';
 import { previewStrings } from './strings/preview';
 import { shellStrings } from './strings/shell';
@@ -51,12 +52,21 @@ const baseResources = {
         nav: {
           general: 'General',
           connectors: 'Connectors',
+          mcp: 'MCP',
           transcription: 'Transcription',
           translation: 'Translation',
           summary: 'Summary',
           export: 'Export',
           logo: 'Logo',
+          changelog: 'Changelog',
           about: 'About'
+        },
+        changelog: {
+          Added: 'Feature',
+          Fixed: 'Fix',
+          Changed: 'Change',
+          Security: 'Security',
+          'Known issues': 'Known issue'
         },
         general: {
           uiLanguage: 'Interface language',
@@ -72,6 +82,8 @@ const baseResources = {
           noProviders: 'No AI providers are available in this version.',
           enabledConnectors: 'Enabled connectors',
           enabledConnectorsHint: 'Turned-off connectors are hidden everywhere and never run.',
+          cursorCliNote: 'Install Cursor CLI and run “agent login”. The CLI sends text to Cursor in Ask mode.',
+          cursorApiNote: 'A Cursor user API key starts a cloud agent without a repository for each text request. Usage may incur charges. Archived chats retain the text.',
           claudeCodeWarning:
             "Claude Code uses your Claude subscription through the claude CLI installed on this computer. Anthropic's terms may not allow subscription use from third-party apps, and Anthropic may limit or close your account. Turning this on is your own decision and responsibility; Tajtlisha takes no responsibility for any consequences.",
           providerAndModel: 'Provider and model',
@@ -255,6 +267,7 @@ const baseResources = {
           platformMacos: 'macOS',
           author: 'Author',
           sourceCode: 'Source code',
+          repositoryLink: 'GitHub repo',
           openRepository: 'Open the repository in the browser',
           updates: 'Updates',
           checkUpdates: 'Check for updates',
@@ -340,12 +353,21 @@ const baseResources = {
         nav: {
           general: 'Opšte',
           connectors: 'Konektori',
+          mcp: 'MCP',
           transcription: 'Transkripcija',
           translation: 'Prevod',
           summary: 'Sažetak',
           export: 'Izvoz',
           logo: 'Logo',
+          changelog: 'Istorija izmena',
           about: 'O programu'
+        },
+        changelog: {
+          Added: 'Novina',
+          Fixed: 'Ispravka',
+          Changed: 'Izmena',
+          Security: 'Bezbednost',
+          'Known issues': 'Poznat problem'
         },
         general: {
           uiLanguage: 'Jezik interfejsa',
@@ -361,6 +383,8 @@ const baseResources = {
           noProviders: 'Ni jedan AI provajder nije dostupan u ovoj verziji.',
           enabledConnectors: 'Uključeni konektori',
           enabledConnectorsHint: 'Isključeni konektori su skriveni svuda i nikad se ne pokreću.',
+          cursorCliNote: 'Instalirajte Cursor CLI i pokrenite „agent login“. CLI šalje tekst Cursor-u u režimu Ask.',
+          cursorApiNote: 'Uz korisnički API ključ za Cursor, svaki tekstualni zahtev pokreće agenta u oblaku bez repozitorijuma. Korišćenje može da se naplati. Tekst ostaje u arhiviranim razgovorima.',
           claudeCodeWarning:
             'Claude Code koristi vašu Claude pretplatu preko claude CLI-ja instaliranog na ovom računaru. Anthropic-ovi uslovi možda ne dozvoljavaju korišćenje pretplate iz aplikacija trećih strana i Anthropic može da ograniči ili ugasi vaš nalog. Uključivanje je vaša odluka i vaša odgovornost; Tajtlisha ne snosi odgovornost ni za kakve posledice.',
           providerAndModel: 'Provajder i model',
@@ -545,6 +569,7 @@ const baseResources = {
           platformMacos: 'Mak OS',
           author: 'Autor',
           sourceCode: 'Izvorni kod',
+          repositoryLink: 'GitHub repo',
           openRepository: 'Otvori repozitorijum u pregledaču',
           updates: 'Ažuriranja',
           checkUpdates: 'Proveri ažuriranja',
@@ -630,12 +655,21 @@ const baseResources = {
         nav: {
           general: 'Опште',
           connectors: 'Конектори',
+          mcp: 'MCP',
           transcription: 'Транскрипција',
           translation: 'Превод',
           summary: 'Сажетак',
           export: 'Извоз',
           logo: 'Лого',
+          changelog: 'Историја измена',
           about: 'О програму'
+        },
+        changelog: {
+          Added: 'Новина',
+          Fixed: 'Исправка',
+          Changed: 'Измена',
+          Security: 'Безбедност',
+          'Known issues': 'Познат проблем'
         },
         general: {
           uiLanguage: 'Језик интерфејса',
@@ -651,6 +685,8 @@ const baseResources = {
           noProviders: 'Ни један AI провајдер није доступан у овој верзији.',
           enabledConnectors: 'Укључени конектори',
           enabledConnectorsHint: 'Искључени конектори су скривени свуда и никад се не покрећу.',
+          cursorCliNote: 'Инсталирајте Cursor CLI и покрените „agent login“. CLI шаље текст Cursor-у у режиму Ask.',
+          cursorApiNote: 'Уз кориснички API кључ за Cursor, сваки текстуални захтев покреће агента у облаку без репозиторијума. Коришћење може да се наплати. Текст остаје у архивираним разговорима.',
           claudeCodeWarning:
             'Claude Code користи вашу Claude претплату преко claude CLI-ја инсталираног на овом рачунару. Anthropic-ови услови можда не дозвољавају коришћење претплате из апликација трећих страна и Anthropic може да ограничи или угаси ваш налог. Укључивање је ваша одлука и ваша одговорност; Tajtlisha не сноси одговорност ни за какве последице.',
           providerAndModel: 'Провајдер и модел',
@@ -835,6 +871,7 @@ const baseResources = {
           platformMacos: 'Мак ОС',
           author: 'Аутор',
           sourceCode: 'Изворни код',
+          repositoryLink: 'GitHub repo',
           openRepository: 'Отвори репозиторијум у прегледачу',
           updates: 'Ажурирања',
           checkUpdates: 'Провери ажурирања',
@@ -882,6 +919,7 @@ function withAreaStrings<L extends UiLang>(language: L) {
       ...baseResources[language].translation,
       preview: previewStrings[language],
       captions: captionsStrings[language],
+      mcp: mcpStrings[language],
       shell: shellStrings[language]
     }
   };

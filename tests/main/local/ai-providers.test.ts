@@ -8,8 +8,8 @@ function connectorWith(enabledProviders: AiConnectorSettings['enabledProviders']
 }
 
 describe('isProviderEnabled', () => {
-  it('turns Claude Code off by default and every other connector on', () => {
-    expect(DEFAULT_DISABLED_PROVIDER_IDS).toEqual(['claude_code_cli']);
+  it('turns Claude Code and Cursor off by default and every other connector on', () => {
+    expect(DEFAULT_DISABLED_PROVIDER_IDS).toEqual(['claude_code_cli', 'cursor_cli', 'cursor']);
     const defaults = connectorWith({});
 
     expect(isProviderEnabled(defaults, 'claude_code_cli')).toBe(false);

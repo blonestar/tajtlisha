@@ -1,13 +1,13 @@
 /**
- * 'codex_cli' and 'claude_code_cli' run the AI CLI installed on this computer
- * (Codex CLI, Claude Code) with the user's own login. They have no transcription,
+ * Local CLI providers run the AI CLI installed on this computer
+ * (Codex CLI, Claude Code, Cursor) with the user's own login. They have no transcription,
  * so they can only be the text provider (translation, polish, correction, summary).
  */
-export type AiProviderId = 'openai' | 'openrouter' | 'codex_cli' | 'claude_code_cli';
+export type AiProviderId = 'openai' | 'openrouter' | 'codex_cli' | 'claude_code_cli' | 'cursor_cli' | 'cursor';
 
-export const AI_PROVIDER_IDS = ['openai', 'openrouter', 'codex_cli', 'claude_code_cli'] as const satisfies readonly AiProviderId[];
+export const AI_PROVIDER_IDS = ['openai', 'openrouter', 'codex_cli', 'claude_code_cli', 'cursor_cli', 'cursor'] as const satisfies readonly AiProviderId[];
 
-export const LOCAL_CLI_PROVIDER_IDS = ['codex_cli', 'claude_code_cli'] as const satisfies readonly AiProviderId[];
+export const LOCAL_CLI_PROVIDER_IDS = ['codex_cli', 'claude_code_cli', 'cursor_cli'] as const satisfies readonly AiProviderId[];
 
 /**
  * 'local_cli': no secret. The provider is connected when its CLI is found on

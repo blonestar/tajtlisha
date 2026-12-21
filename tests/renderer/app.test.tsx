@@ -36,6 +36,46 @@ describe('App shell', () => {
     expect(await screen.findByDisplayValue('Zdravo svima')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Danas idemo na more')).toBeInTheDocument();
     expect(document.querySelector('.topbar-clip')?.textContent).toBe('intro.mp4');
+    expect(document.querySelector('.topbar-clip')).toHaveAttribute('title', SOURCE.inputPath);
+  });
+
+  it('keeps edits on cancel and saves a fresh empty project on close', async () => {
+    render(<App />);
+    const field = await screen.findByDisplayValue('Zdravo svima');
+    fireEvent.change(field, { target: { value: 'Edited' } });
+    const close = screen.getByRole('button', { name: 'Close video' });
+    fireEvent.click(close);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByDisplayValue('Edited')).toBeInTheDocument();
+    fireEvent.click(close);
+    const dialog = await screen.findByRole('dialog', { name: 'Close this video?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close video' }));
+    await screen.findByText('No clip open');
+    expect(fake.save).toHaveBeenCalledWith(expect.objectContaining({
+      source: null, captions: [], trim: { startMs: 0, endMs: 0 }
+    }));
+    expect(screen.queryByRole('button', { name: 'Close video' })).toBeNull();
+    expect(screen.getByTitle('Undo (Ctrl+Z)')).toBeDisabled();
+  });
+
+  it('cancels active work only on confirmation and ignores late results', async () => {
+    fake = createWindowApi({ project: makeProject({ captions: [] }) });
+    installApi(fake);
+    let finish!: (value: unknown) => void;
+    fake.transcribe.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    render(<App />);
+    fireEvent.click(within(await aiPanel()).getByRole('button', { name: 'Transcribe' }));
+    await waitFor(() => expect(fake.transcribe).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'Close video' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Close this video?' });
+    expect(dialog).toHaveTextContent('cancel the current job');
+    expect(fake.cancel).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close video' }));
+    await screen.findByText('No clip open');
+    expect(fake.cancel).toHaveBeenCalledTimes(1);
+    await act(async () => finish({ language: 'en', captions: [caption('late', 0, 2000, 'Late')] }));
+    expect(screen.getByText('No clip open')).toBeInTheDocument();
+    expect(document.querySelector('.app-jobs')).toBeNull();
   });
 
   it('does not merge hidden rows or remove an edited search result until blur', async () => {
@@ -125,6 +165,7 @@ describe('App shell', () => {
     await waitFor(() => expect(screen.queryByText('The video file was moved or changed.')).toBeNull());
     expect(screen.getByDisplayValue('Zdravo svima')).toBeInTheDocument();
     expect(document.querySelector('.topbar-clip')?.textContent).toBe('moved.mp4');
+    expect(document.querySelector('.topbar-clip')).toHaveAttribute('title', '/clips/moved.mp4');
   });
 
   it('transcribes into empty captions and sends the line limit for the frame', async () => {
@@ -270,6 +311,22 @@ describe('App shell', () => {
     const created = await within(dialog).findByRole('region', { name: 'Created files' });
     expect(within(created).getByText('intro.sr-Latn.srt')).toBeInTheDocument();
     expect(within(created).getByText('intro.en.srt')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close video' }));
+    await screen.findByText('No clip open');
+  });
+
+  it('asks again after editing an exported version', async () => {
+    render(<App />);
+    const field = await screen.findByDisplayValue('Zdravo svima');
+    fireEvent.click(screen.getByTitle('Export (Ctrl+E)'));
+    const dialog = await screen.findByRole('dialog', { name: 'Export subtitles' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
+    await within(dialog).findByRole('region', { name: 'Created files' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    fireEvent.change(field, { target: { value: 'Changed after export' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Close video' }));
+    expect(await screen.findByRole('dialog', { name: 'Close this video?' })).toHaveTextContent('not been exported');
   });
 
   it('undoes with Ctrl+Z outside text fields but not inside a textarea', async () => {

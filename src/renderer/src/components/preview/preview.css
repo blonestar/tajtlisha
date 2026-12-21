@@ -98,9 +98,6 @@
   flex-shrink: 0;
   gap: var(--space-1);
 }
-.video-preview-volume-slider {
-  width: 72px;
-}
 .video-preview-time {
   display: flex;
   flex: 1;
@@ -399,6 +396,9 @@
   touch-action: none;
   user-select: none;
   width: 100%;
+}
+.video-preview-volume-slider {
+  width: 72px;
 }
 .slider-track {
   background: var(--surface-3);

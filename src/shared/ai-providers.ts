@@ -6,7 +6,7 @@ import type { AiConnectorSettings, SummarySettings } from './types/settings';
  * Settings > Connectors. Claude Code uses the user's Claude subscription, which
  * Anthropic's terms may not allow for third-party apps, so it stays opt-in.
  */
-export const DEFAULT_DISABLED_PROVIDER_IDS: readonly AiProviderId[] = ['claude_code_cli'];
+export const DEFAULT_DISABLED_PROVIDER_IDS: readonly AiProviderId[] = ['claude_code_cli', 'cursor_cli', 'cursor'];
 
 /** The explicit choice if the user made one, otherwise the provider default. */
 export function isProviderEnabled(connector: Pick<AiConnectorSettings, 'enabledProviders'>, providerId: AiProviderId): boolean {

@@ -49,6 +49,13 @@ test('launches Tajtlisha, shows the empty state and opens Settings as an overlay
     const settings = window.getByRole('dialog');
     await expect(settings).toBeVisible();
 
+    await settings.getByRole('button', { name: /^(Changelog|Istorija izmena|Историја измена)$/ }).click({ force: true });
+    const releases = settings.locator('details');
+    await expect(settings.locator('details[open]')).toHaveCount(1);
+    await expect(releases.first().locator('li').first()).toBeVisible();
+    await releases.nth(1).locator('summary').click({ force: true });
+    await expect(releases.nth(1).locator('li').first()).toBeVisible();
+
     await window.keyboard.press('Escape');
     await expect(settings).toHaveCount(0);
     await expect(emptyCard).toBeVisible();
@@ -221,11 +228,18 @@ test('shows decoded audio, edits the first caption on the timeline and zooms the
     const video = page.locator('video');
     const mute = page.locator('.studio-player .video-preview-volume button');
     await expect(mute).toBeVisible();
+    const volume = page.locator('.studio-player .video-preview-volume-slider');
+    for (const width of [1100, 1280]) {
+      await page.setViewportSize({ width, height: 820 });
+      await expect(volume).toHaveCSS('width', width === 1100 ? '60px' : '72px');
+    }
     await page.keyboard.press('m');
     await expect(video).toHaveJSProperty('muted', true);
     await expect(mute).toHaveAttribute('aria-pressed', 'true');
     await mute.click({ force: true });
     await expect(video).toHaveJSProperty('muted', false);
+    await volume.click();
+    await expect(video).toHaveJSProperty('volume', 0.5);
 
     const wave = page.locator('canvas.waveform');
     await expect(wave).toBeVisible();

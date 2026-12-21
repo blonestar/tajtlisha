@@ -50,6 +50,27 @@ describe('SettingsPage navigation', () => {
     expect(screen.getByLabelText('Thinking effort')).toBeInTheDocument();
   });
 
+  it('opens only the latest release and lets users expand dated history with category badges', () => {
+    renderWithI18n(<SettingsPage settings={mockSettings} onLanguageChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Changelog' }));
+
+    const releases = screen.getAllByText(/^v\d+\.\d+\.\d+$/).map((title) => title.closest('details')!);
+    expect(releases[0]).toHaveAttribute('open');
+    expect(releases.slice(1).every((release) => !release.open)).toBe(true);
+    expect(screen.queryByText(/Unreleased|github.com\/blonestar/)).not.toBeInTheDocument();
+
+    const first = screen.getByText('v0.1.0');
+    fireEvent.click(first);
+    expect(first.closest('details')).toHaveAttribute('open');
+    expect(first.closest('details')?.querySelector('time')).toHaveAttribute('datetime', '2026-10-21');
+    expect(screen.getByText(/First Electron.*style controls/)).toBeVisible();
+    for (const label of ['Feature', 'Fix', 'Change', 'Security', 'Known issue']) {
+      expect(screen.getAllByText(label)[0]).toHaveClass('badge');
+    }
+    fireEvent.click(first);
+    expect(first.closest('details')).not.toHaveAttribute('open');
+  });
+
   it('loads the About section and shows the app version', async () => {
     installFakeApi({
       app: { getInfo: async () => ({ version: '0.2.0', platform: 'linux', isPackaged: true }), setZoomFactor: () => undefined },
