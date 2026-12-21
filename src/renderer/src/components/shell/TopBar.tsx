@@ -77,12 +77,12 @@ export function TopBar({
         {clipName && (
           <button
             type="button"
-            className="btn btn-icon btn-sm btn-ghost"
+            className="btn btn-icon btn-danger topbar-close"
             title={t('shell.top.closeVideo')}
             aria-label={t('shell.top.closeVideo')}
             onClick={onCloseVideo}
           >
-            <X aria-hidden="true" size={14} />
+            <X aria-hidden="true" size={20} strokeWidth={2.5} />
           </button>
         )}
       </div>
