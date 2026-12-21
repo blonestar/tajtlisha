@@ -6,6 +6,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+### Added
+- Settings > Changelog shows dated releases with category badges. The latest version opens by default.
+
 ## [0.11.0] - 2026-12-20
 
 ### Added
