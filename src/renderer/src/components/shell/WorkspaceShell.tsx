@@ -48,7 +48,7 @@ export function WorkspaceShell({ runtime }: WorkspaceShellProps): ReactElement {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const playback = useRef<EditorPlayback>(null);
-  const mcpConnected = useEditorCommands({ store, job, workspace, runtime, playback, exportModel, settingsOpen });
+  const { connected: mcpConnected, agentJob } = useEditorCommands({ store, job, workspace, runtime, playback, exportModel, settingsOpen });
 
   const { state, dispatch, saveError, loadError, retryLoad, isDirty, sourceStatus, flush, ready } = store;
   const project = state.project;
@@ -239,6 +239,7 @@ export function WorkspaceShell({ runtime }: WorkspaceShellProps): ReactElement {
 
       <SettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen}>
         <SettingsPage
+          agentJob={agentJob}
           initialSection={initialSection}
           settings={runtime.settings}
           providers={runtime.providers}

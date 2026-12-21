@@ -39,6 +39,36 @@ test('MCP drives the open editor, reviews a frame and exports the corrected Serb
     await page.evaluate(() => window.tajtlisha.ai.connectProvider({ providerId: 'openai', authMode: 'api_key', secret: 'mock-only' }));
     await page.reload();
     await expect(page.locator('.empty-card')).toBeVisible();
+    const setup = await page.evaluate(() => window.tajtlisha.editor.diagnostics());
+    expect(setup).toMatchObject({ connections: 0, lastConnected: null, calls: [] });
+    expect(setup).not.toHaveProperty('args');
+    expect(setup).not.toHaveProperty('command');
+    async function openMcp() {
+      await page.getByRole('button', { name: /^(Settings|Podešavanja|Подешавања)$/ }).click({ force: true });
+      await page.getByRole('button', { name: 'MCP', exact: true }).click({ force: true });
+    }
+    await openMcp();
+    await expect(page.locator('.mcp-section > p').first()).toContainText('Model Context Protocol');
+    const guide = page.locator('.mcp-guide');
+    await guide.locator('summary').click({ force: true });
+    await expect(guide.locator('pre')).toContainText('get_state');
+    const prompt = await guide.locator('pre').innerText();
+    expect(prompt).not.toContain(process.cwd());
+    expect(prompt).not.toMatch(/\/home\/|\/Users\/|[A-Z]:\\/i);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+        writeText: async (text: string) => { document.body.dataset.copied = text; }
+      } });
+    });
+    const example = page.locator('.mcp-example');
+    await example.locator('button').click({ force: true });
+    await expect(page.locator('body')).toHaveAttribute('data-copied', await example.locator('blockquote').innerText());
+    await page.locator('.settings-section .btn-primary').click({ force: true });
+    await expect(page.locator('body')).toHaveAttribute('data-copied', prompt);
+    await guide.locator('button').click({ force: true });
+    const copiedConfig = await page.locator('body').getAttribute('data-copied');
+    expect(JSON.parse(copiedConfig!)).toEqual({ mcpServers: { tajtlisha: { command: 'tajtlisha', args: ['--mcp-stdio'] } } });
+    expect(prompt).toContain(copiedConfig);
     await client.connect(new StdioClientTransport({
       command: process.execPath, args: [resolve('out/main/mcp.js')], env: env as Record<string, string>
     }));
@@ -55,6 +85,9 @@ test('MCP drives the open editor, reviews a frame and exports the corrected Serb
     }
     const [config, initial] = await Promise.all([call('get_settings'), call('get_state')]);
     expect(initial.version).toBe(config.version);
+    await expect(page.locator('.mcp-call')).toHaveCount(2);
+    await expect(page.locator('.mcp-call').first()).toContainText('get_state');
+    await page.keyboard.press('Escape');
     await expect(page.locator('.mcp-connected')).toBeVisible();
     expect(JSON.stringify(config)).not.toMatch(/mock-only|maskedCredential/);
     const { version } = await call('open_video', { version: config.version, path, targetLanguage: 'sr-Latn' });
@@ -66,6 +99,8 @@ test('MCP drives the open editor, reviews a frame and exports the corrected Serb
     ] });
     await call('run_ai', { version: trimmed.version, task: 'transcribe' });
     const transcript = await finish();
+    const calls = await page.evaluate(async () => (await window.tajtlisha.editor.diagnostics()).calls);
+    expect(calls).toContainEqual(expect.objectContaining({ name: 'run_ai', task: 'transcribe', status: 'accepted' }));
     await expect(page.locator('textarea[data-column=original]')).toHaveValue('Hello!');
     await call('run_ai', { version: transcript.version, task: 'translate' });
     const translated = await finish();
@@ -106,10 +141,15 @@ test('MCP drives the open editor, reviews a frame and exports the corrected Serb
     });
     await call('run_ai', { version: result.version, task: 'transcribe', replaceExisting: true });
     await expect.poll(async () => (await call('get_state')).job?.stage).toBe('transcribing');
+    await openMcp();
+    const activity = page.locator('.mcp-activity');
+    await expect(activity).toHaveText(/Transcribing|Transkripcija|Транскрипција/);
     await call('cancel_job', { jobId: (await call('get_state')).job.id });
     await expect.poll(async () => (await call('get_state')).operation?.outcome?.status).toBe('canceled');
     await expect(field).toHaveValue('Dobar dan!');
 
+    await expect(activity).toHaveAttribute('data-active', 'false');
+    await page.keyboard.press('Escape');
     const previous = join(dir, 'projects', result.id + '.json');
     await call('open_video', { version: result.version, path });
     const next = await call('get_state');
@@ -118,6 +158,12 @@ test('MCP drives the open editor, reviews a frame and exports the corrected Serb
     expect(JSON.parse(readFileSync(previous, 'utf8')).captions[0].translation).toBe('Dobar dan!');
     await client.close();
     await expect(page.locator('.mcp-connected')).toHaveCount(0);
+    const log = await page.evaluate(() => window.tajtlisha.editor.diagnostics());
+    expect(log.connections).toBe(0);
+    expect(log.lastConnected).toBeGreaterThan(0);
+    expect(log.calls.length).toBeLessThanOrEqual(30);
+    expect(log.calls[0]).toMatchObject({ name: 'save_project', status: 'accepted' });
+    expect(JSON.stringify(log.calls)).not.toMatch(/mock-only|clip with spaces|Dobar dan/);
     const closeVideo = /^(Close video|Zatvori video|Затвори видео)$/;
     await page.getByRole('button', { name: closeVideo }).click({ force: true });
     await page.getByRole('dialog').getByRole('button', { name: closeVideo }).click({ force: true });

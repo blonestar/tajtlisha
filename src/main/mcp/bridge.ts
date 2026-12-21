@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { lstatSync } from 'node:fs';
+import { lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { basename, dirname, isAbsolute } from 'node:path';
 import { createInterface } from 'node:readline';
-import { IPC_CHANNELS as C, type EditorReply, type EditorRequest } from '../../shared/types/ipc';
+import { IPC_CHANNELS as C, type McpDiagnostics, type EditorReply, type EditorRequest } from '../../shared/types/ipc';
 import type { ProjectSource } from '../../shared/types/project';
 import type { IpcRegistrar } from '../ipc/types';
 import type { JobOwner } from '../jobs/job-registry';
@@ -25,11 +25,21 @@ function isLauncherPipe(pipe: string) {
 }
 
 /** The editor initiates the connection only for an explicit local launcher request. */
-export function registerEditorBridge(ipc: IpcRegistrar, openVideo: (path: string) => Promise<ProjectSource>) {
+export function registerEditorBridge(ipc: IpcRegistrar, openVideo: (path: string) => Promise<ProjectSource>,
+  timestampFile: string) {
   let editor: (JobOwner & { isDestroyed?: () => boolean }) | undefined;
-  let connections = 0;
+  const data: McpDiagnostics = { connections: 0, lastConnected: null, calls: [] };
+  try {
+    const saved = Number(readFileSync(timestampFile, 'utf8'));
+    if (Number.isFinite(new Date(saved).getTime()) && saved > 0) data.lastConnected = saved;
+  } catch { /* No previous connection recorded. */ }
+  ipc.handle(C.editorDiagnostics, () => data);
+  function publish() {
+    if (editor && !editor.isDestroyed?.()) editor.send(C.editorDiagnostics, data);
+  }
   function notify() {
-    if (editor && !editor.isDestroyed?.()) editor.send(C.editorConnected, connections > 0);
+    if (editor && !editor.isDestroyed?.()) editor.send(C.editorConnected, data.connections > 0);
+    publish();
   }
   const pending = new Map<string, (reply: EditorReply) => void>();
   const waiting = new Set<() => void>();
@@ -44,9 +54,7 @@ export function registerEditorBridge(ipc: IpcRegistrar, openVideo: (path: string
     if (editor?.id === sender.id) pending.get(id)?.(reply);
   });
 
-  async function execute(line: string): Promise<EditorReply> {
-    const { name, args } = JSON.parse(line);
-    const command = parseRequest(name, args);
+  async function execute(command: EditorRequest['command']): Promise<EditorReply> {
     if (command.name === 'export_project' && command.args.outputFolder && !isAbsolute(command.args.outputFolder)) {
       throw new Error('Output folder must be absolute');
     }
@@ -70,18 +78,34 @@ export function registerEditorBridge(ipc: IpcRegistrar, openVideo: (path: string
   return (pipe: string) => {
     if (!pipe || !isLauncherPipe(pipe)) return;
     const client = connect(pipe, () => {
-      connections++;
+      data.connections++;
+      data.lastConnected = Date.now();
+      try {
+        writeFileSync(timestampFile, String(data.lastConnected), { mode: 0o600 });
+      } catch { /* Diagnostics must never prevent a connection. */ }
       notify();
-      client.once('close', () => { connections--; notify(); });
+      client.once('close', () => { data.connections--; notify(); });
     });
     client.on('error', () => client.destroy());
     const lines = createInterface({ input: client });
     lines.on('line', async (line) => {
+      let call: McpDiagnostics['calls'][number] | undefined;
       try {
-        const reply = await execute(line);
+        const { name, args } = JSON.parse(line);
+        const command = parseRequest(name, args);
+        call = { name: command.name, at: Date.now(), status: 'pending' };
+        if (command.name === 'run_ai') call.task = command.args.task;
+        data.calls.unshift(call);
+        data.calls.length = Math.min(data.calls.length, 30);
+        publish();
+        const reply = await execute(command);
+        call.status = 'error' in reply ? 'failed' : 'accepted';
         client.write(JSON.stringify(reply) + '\n');
       } catch (error) {
+        if (call) call.status = 'failed';
         client.write(JSON.stringify({ error: error instanceof Error ? error.message : 'Request failed' }) + '\n');
+      } finally {
+        publish();
       }
     });
   };

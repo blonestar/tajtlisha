@@ -209,5 +209,5 @@ export function useEditorCommands(editor: Editor) {
   useEffect(() => {
     if (editor.store.ready) return window.tajtlisha?.editor?.onRequest(request => handler.current(request), setConnected);
   }, [editor.store.ready]);
-  return connected;
+  return { connected, agentJob: operation?.outcome === null ? editor.job.job : null };
 }

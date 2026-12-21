@@ -208,7 +208,7 @@ app.whenReady().then(async () => {
     strings,
     sources
   });
-  attachEditor = registerEditorBridge(ipc, openVideo);
+  attachEditor = registerEditorBridge(ipc, openVideo, join(app.getPath('userData'), 'mcp-last-connected'));
   pendingPipes.splice(0).forEach(attachEditor);
   registerWorkflowIpc({ ipc, jobs, workflow, sources });
   registerJobsIpc({ ipc, jobs });

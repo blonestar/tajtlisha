@@ -32,6 +32,7 @@ import type { UpdateState } from './updates';
  */
 export const IPC_CHANNELS = {
   editorRequest: 'editor:request',
+  editorDiagnostics: 'editor:diagnostics',
   editorReady: 'editor:ready',
   editorConnected: 'editor:connected',
   editorReply: 'editor:reply',
@@ -102,8 +103,21 @@ export type EditorRequest = {
 
 export type EditorReply = { result: unknown } | { error: string };
 
+export type McpDiagnostics = {
+  connections: number;
+  lastConnected: number | null;
+  calls: {
+    name: EditorRequest['command']['name'];
+    task?: Extract<EditorRequest['command'], { name: 'run_ai' }>['args']['task'];
+    at: number;
+    status: 'pending' | 'accepted' | 'failed';
+  }[];
+};
+
 export type TajtlishaApi = {
   editor: {
+    diagnostics(): Promise<McpDiagnostics>;
+    onDiagnostics(handler: (data: McpDiagnostics) => void): () => void;
     onRequest(handler: (request: EditorRequest) => Promise<unknown>, onConnected: (connected: boolean) => void): () => void;
   };
   settings: {

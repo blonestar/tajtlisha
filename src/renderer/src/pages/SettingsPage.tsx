@@ -1,3 +1,5 @@
+import Cable from 'lucide-react/dist/esm/icons/cable.js';
+import { McpSection } from '../components/settings/McpSection';
 import AudioLines from 'lucide-react/dist/esm/icons/audio-lines.js';
 import FolderOpen from 'lucide-react/dist/esm/icons/folder-open.js';
 import Stamp from 'lucide-react/dist/esm/icons/stamp.js';
@@ -22,7 +24,10 @@ import { TranscriptionSettings } from '../components/settings/TranscriptionSetti
 import { TranslationSettings } from '../components/settings/TranslationSettings';
 import '../components/settings/settings.css';
 
+import type { ActiveJob } from '../state/useJobRunner';
+
 type SettingsPageProps = {
+  agentJob?: ActiveJob | null;
   initialSection?: SettingsSectionId;
   settings: AppSettings;
   /** Connectors that are turned on. */
@@ -40,11 +45,12 @@ type SettingsPageProps = {
   onClose?: () => void;
 };
 
-export type SettingsSectionId = 'general' | 'connectors' | 'transcription' | 'translation' | 'summary' | 'export' | 'logo' | 'about';
+export type SettingsSectionId = 'general' | 'mcp' | 'connectors' | 'transcription' | 'translation' | 'summary' | 'export' | 'logo' | 'about';
 
 const sections: { id: SettingsSectionId; icon: typeof Settings }[] = [
   { id: 'general', icon: Settings },
   { id: 'connectors', icon: Plug },
+  { id: 'mcp', icon: Cable },
   { id: 'transcription', icon: AudioLines },
   { id: 'translation', icon: Languages },
   { id: 'summary', icon: ScrollText },
@@ -54,6 +60,7 @@ const sections: { id: SettingsSectionId; icon: typeof Settings }[] = [
 ];
 
 export function SettingsPage({
+  agentJob,
   initialSection = 'general',
   settings,
   providers = [],
@@ -103,6 +110,7 @@ export function SettingsPage({
             {section === 'general' ? (
               <GeneralSection settings={settings} onLanguageChange={onLanguageChange} onSettingsChange={onSettingsChange} />
             ) : null}
+            {section === 'mcp' ? <McpSection job={agentJob} /> : null}
             {section === 'connectors' ? (
               <ConnectorsSection
                 settings={settings}

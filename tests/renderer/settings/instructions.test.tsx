@@ -6,7 +6,7 @@ import { SettingsPage } from '../../../src/renderer/src/pages/SettingsPage';
 import type { AppSettings } from '../../../src/shared/types/settings';
 import { mockProviderStatuses, mockSettings } from './mockSettings';
 import { renderWithI18n } from '../renderWithI18n';
-import { removeFakeApi } from './fixtures';
+import { installFakeApi, removeFakeApi } from './fixtures';
 
 afterEach(() => {
   removeFakeApi();
@@ -25,13 +25,14 @@ function renderTab(tab: string, settings: AppSettings, onSettingsChange = vi.fn(
 }
 
 describe('Settings tabs', () => {
-  it('lists Connectors, Transcription and Translation in order, after General', () => {
+  it('lists the settings sections in navigation order', () => {
     renderWithI18n(<SettingsPage settings={mockSettings} onLanguageChange={vi.fn()} />);
 
     const nav = screen.getByRole('navigation', { name: 'Settings sections' });
     expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual([
       'General',
       'Connectors',
+      'MCP',
       'Transcription',
       'Translation',
       'Summary',
@@ -39,6 +40,17 @@ describe('Settings tabs', () => {
       'Logo',
       'About'
     ]);
+  });
+
+  it.each(['en', 'sr-Latn', 'sr-Cyrl'] as const)('keeps the MCP agent prompt in English for %s', async language => {
+    installFakeApi({ editor: {
+      diagnostics: async () => ({ connections: 0, lastConnected: null, calls: [] }),
+      onDiagnostics: () => () => {}
+    } });
+    renderWithI18n(<SettingsPage initialSection="mcp" settings={mockSettings} onLanguageChange={vi.fn()} />, language);
+    const example = await screen.findByText(/^Open \[VIDEO_FILE\] in Tajtlisha/);
+    expect(example).toHaveTextContent(/Transcribe.*French.*bold_yellow.*SRT.*MP4.*\[OUTPUT_FOLDER\]/);
+    expect(await screen.findByText(/^Add Tajtlisha as a local MCP server/)).toHaveTextContent('get_state');
   });
 
   it('shows the transcription controls on the Transcription tab only', () => {
