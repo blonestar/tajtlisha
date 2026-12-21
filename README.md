@@ -2,7 +2,10 @@
 
 Tajtlisha is a desktop subtitle editor for Linux and Windows. Open an MP4, trim the clip, and use your preferred AI providers to transcribe speech and translate captions. Review both tracks side by side, adjust timing on the audio waveform, and preview your styling before export.
 
-![Tajtlisha showing an English subtitle over a Mandelbrot animation, the caption editor and the audio timeline](docs/images/tajtlisha-editor.png)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/tajtlisha-editor.png">
+  <img src="docs/images/tajtlisha-demo.gif" alt="Editing a caption, changing its style and previewing the result on the Tajtlisha timeline">
+</picture>
 
 ## Get started
 
