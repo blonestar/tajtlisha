@@ -221,11 +221,18 @@ test('shows decoded audio, edits the first caption on the timeline and zooms the
     const video = page.locator('video');
     const mute = page.locator('.studio-player .video-preview-volume button');
     await expect(mute).toBeVisible();
+    const volume = page.locator('.studio-player .video-preview-volume-slider');
+    for (const width of [1100, 1280]) {
+      await page.setViewportSize({ width, height: 820 });
+      await expect(volume).toHaveCSS('width', width === 1100 ? '60px' : '72px');
+    }
     await page.keyboard.press('m');
     await expect(video).toHaveJSProperty('muted', true);
     await expect(mute).toHaveAttribute('aria-pressed', 'true');
     await mute.click({ force: true });
     await expect(video).toHaveJSProperty('muted', false);
+    await volume.click();
+    await expect(video).toHaveJSProperty('volume', 0.5);
 
     const wave = page.locator('canvas.waveform');
     await expect(wave).toBeVisible();
