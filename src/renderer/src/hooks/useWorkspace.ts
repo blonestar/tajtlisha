@@ -9,6 +9,7 @@ import type { AppSettings } from '../../../shared/types/settings';
 import type { GenerateProviderInfo } from '../components/workflow/GeneratePanel';
 import type { SummaryResult } from '../components/workflow/SummaryDialog';
 import { isSupportedVideoPath, SUPPORTED_FORMATS } from '../../../shared/video-formats';
+import { createEmptyProject } from '../state/project-reducer';
 import { rowsNeedingTranslation } from '../state/selectors';
 import type { ProjectStore } from '../state/useProjectStore';
 import { captureJobContext, isContextCurrent, type JobRunner, type JobRunResult } from '../state/useJobRunner';
@@ -80,6 +81,7 @@ export type Workspace = {
   openSummary: () => void;
   /** Opens a video. Asks first when a video is loaded or captions exist, because both are replaced. */
   openVideo: () => void;
+  closeVideo: (currentVersionExported: boolean) => void;
   /** Opens a video dropped on the window, with the same confirmation as openVideo. Other files get an error notice. */
   openDroppedVideo: (file: File) => void;
   /** Picks the replacement for a missing or changed video. Captions stay. */
@@ -189,6 +191,36 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
     [t]
   );
 
+  const closeVideo = (currentVersionExported: boolean) => {
+    const close = async () => {
+      try {
+        await job.cancel();
+      } catch {
+        setNotice({ tone: 'error', text: t('shell.cancelFailed') });
+        return;
+      }
+      const empty = createEmptyProject({ targetLanguage: settingsRef.current.aiConnector.defaultTargetLanguage ?? 'sr-Latn' });
+      // Keep the autosave sequence increasing while starting a separate project.
+      empty.revision = projectRef.current.revision + 1;
+      flushSync(() => dispatch({ type: 'project/replace', project: empty }));
+      void store.flush();
+      proxyAttemptRef.current = null;
+      setNotice(null);
+      setJobResult(null);
+      setConfirm(null);
+    };
+    if (currentVersionExported && !job.job) {
+      void close();
+      return;
+    }
+    setConfirm({
+      title: t('shell.confirm.closeVideoTitle'),
+      description: job.job ? t('shell.confirm.closeBusy') : t('shell.confirm.closeUnexported'),
+      confirmLabel: t('shell.top.closeVideo'),
+      onConfirm: close
+    });
+  };
+
   const openVideo = useCallback(() => confirmReplacement(() => chooseSource('open')), [chooseSource, confirmReplacement]);
 
   const openDroppedVideo = useCallback(
@@ -251,6 +283,7 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
       { isStillValid: () => isContextCurrent(context, projectRef.current, { allowEditsSince: true }) }
     );
 
+    if (context.projectId !== projectRef.current.id) return outcome;
     if (outcome.status !== 'done') {
       setJobResult(jobOutcomeView('translate', outcome, t, () => ''));
       return outcome;
@@ -327,6 +360,7 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
       { isStillValid: () => isContextCurrent(context, projectRef.current, { allowEditsSince: mode !== 'mcp' }) }
     );
 
+    if (context.projectId !== projectRef.current.id) return outcome;
     if (outcome.status !== 'done') {
       setJobResult(jobOutcomeView('transcribe', outcome, t, () => ''));
       return outcome;
@@ -449,6 +483,7 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
       { isStillValid: () => isContextCurrent(context, projectRef.current, { allowEditsSince: true }) }
     );
 
+    if (context.projectId !== projectRef.current.id) return outcome;
     if (outcome.status !== 'done') {
       setJobResult(jobOutcomeView('summarize', outcome, t, () => ''));
       return outcome;
@@ -481,6 +516,7 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
       { isStillValid: () => isContextCurrent(context, projectRef.current, { allowEditsSince: true }) }
     );
 
+    if (context.projectId !== projectRef.current.id) return;
     if (outcome.status === 'done') {
       dispatch({ type: 'source/updateUrl', fileUrl: outcome.value.fileUrl });
       return;
@@ -544,6 +580,7 @@ export function useWorkspace({ store, settings, providers, job }: WorkspaceOptio
     setSummaryOpen,
     summarize: () => summarize(),
     openSummary,
+    closeVideo,
     openVideo,
     openDroppedVideo,
     relinkVideo,

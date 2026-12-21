@@ -118,6 +118,12 @@ test('MCP drives the open editor, reviews a frame and exports the corrected Serb
     expect(JSON.parse(readFileSync(previous, 'utf8')).captions[0].translation).toBe('Dobar dan!');
     await client.close();
     await expect(page.locator('.mcp-connected')).toHaveCount(0);
+    const closeVideo = /^(Close video|Zatvori video|Затвори видео)$/;
+    await page.getByRole('button', { name: closeVideo }).click({ force: true });
+    await page.getByRole('dialog').getByRole('button', { name: closeVideo }).click({ force: true });
+    await expect(page.locator('.empty-card')).toBeVisible();
+    await page.reload();
+    await expect(page.locator('.empty-card')).toBeVisible();
   } finally {
     await client.close();
     await app.close();

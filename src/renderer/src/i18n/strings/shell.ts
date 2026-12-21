@@ -21,6 +21,7 @@ export const shellStrings = {
       redo: 'Redo',
       settings: 'Settings',
       export: 'Export',
+      closeVideo: 'Close video',
       noClip: 'No clip open',
       history: 'History'
     },
@@ -74,6 +75,9 @@ export const shellStrings = {
       close: 'Close settings'
     },
     confirm: {
+      closeVideoTitle: 'Close this video?',
+      closeBusy: 'Closing will cancel the current job and clear the editor.',
+      closeUnexported: 'The latest version has not been exported. Closing will clear the editor.',
       openVideoTitle: 'Open another video?',
       openVideoBody: 'The current video, its {{count}} captions and their translations will be discarded.',
       openVideoBodyNoCaptions: 'The current video and its trim will be replaced.',
@@ -157,6 +161,7 @@ export const shellStrings = {
       redo: 'Ponovi',
       settings: 'Podešavanja',
       export: 'Izvezi',
+      closeVideo: 'Zatvori video',
       noClip: 'Nema otvorenog klipa',
       history: 'Istorija'
     },
@@ -210,6 +215,9 @@ export const shellStrings = {
       close: 'Zatvori podešavanja'
     },
     confirm: {
+      closeVideoTitle: 'Zatvoriti video?',
+      closeBusy: 'Zatvaranjem ćeš prekinuti obradu i isprazniti editor.',
+      closeUnexported: 'Poslednja verzija nije izvezena. Zatvaranjem ćeš isprazniti editor.',
       openVideoTitle: 'Otvoriti drugi video?',
       openVideoBody: 'Trenutni video, njegovih {{count}} titlova i njihovi prevodi biće odbačeni.',
       openVideoBodyNoCaptions: 'Trenutni video i njegovo skraćivanje biće zamenjeni.',
@@ -293,6 +301,7 @@ export const shellStrings = {
       redo: 'Понови',
       settings: 'Подешавања',
       export: 'Извези',
+      closeVideo: 'Затвори видео',
       noClip: 'Нема отвореног клипа',
       history: 'Историја'
     },
@@ -346,6 +355,9 @@ export const shellStrings = {
       close: 'Затвори подешавања'
     },
     confirm: {
+      closeVideoTitle: 'Затворити видео?',
+      closeBusy: 'Затварањем ћеш прекинути обраду и испразнити едитор.',
+      closeUnexported: 'Последња верзија није извезена. Затварањем ћеш испразнити едитор.',
       openVideoTitle: 'Отворити други видео?',
       openVideoBody: 'Тренутни видео, његових {{count}} титлова и њихови преводи биће одбачени.',
       openVideoBodyNoCaptions: 'Тренутни видео и његово скраћивање биће замењени.',

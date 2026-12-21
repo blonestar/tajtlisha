@@ -162,9 +162,10 @@ describe('ProjectStore source status on load', () => {
 
   it('loads a project without a source as ok', async () => {
     const store = createStore();
-    await store.save(documentFor('p1', 1, null));
+    const trim = { startMs: 0, endMs: 0 };
+    await store.save({ ...documentFor('p1', 1, null), trim });
 
-    expect(await store.loadLast()).toMatchObject({ sourceStatus: 'ok', project: { source: null } });
+    expect(await store.loadLast()).toMatchObject({ sourceStatus: 'ok', project: { source: null, trim } });
   });
 });
 

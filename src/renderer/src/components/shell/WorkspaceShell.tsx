@@ -53,7 +53,6 @@ export function WorkspaceShell({ runtime }: WorkspaceShellProps): ReactElement {
   const { state, dispatch, saveError, loadError, retryLoad, isDirty, sourceStatus, flush, ready } = store;
   const project = state.project;
   const source = project.source;
-  const clipName = source ? fileNameOf(source.inputPath) : null;
   const busy = job.job !== null;
   const exportNeedsTranslation = outputsNeedTranslation(exportModel.outputs);
 
@@ -96,7 +95,7 @@ export function WorkspaceShell({ runtime }: WorkspaceShellProps): ReactElement {
   return (
     <div className="app-shell">
       <TopBar
-        clipName={clipName}
+        clipPath={source?.inputPath ?? null}
         mcpConnected={mcpConnected}
         save={save}
         onRetrySave={() => void flush()}
@@ -104,6 +103,7 @@ export function WorkspaceShell({ runtime }: WorkspaceShellProps): ReactElement {
         canRedo={state.future.length > 0}
         onUndo={() => dispatch({ type: 'history/undo' })}
         onRedo={() => dispatch({ type: 'history/redo' })}
+        onCloseVideo={() => workspace.closeVideo(exportModel.currentVersionExported)}
         onOpenVideo={workspace.openVideo}
         openVideoDisabled={!ready}
         onOpenSettings={() => {
@@ -178,7 +178,7 @@ export function WorkspaceShell({ runtime }: WorkspaceShellProps): ReactElement {
         )}
       </main>
 
-      {!aiJob && (job.job || workspace.jobResult) && (
+      {source && !aiJob && (job.job || workspace.jobResult) && (
         <div className="app-jobs">
           <JobBar
             job={job.job}
@@ -263,8 +263,4 @@ export function WorkspaceShell({ runtime }: WorkspaceShellProps): ReactElement {
       )}
     </div>
   );
-}
-
-function fileNameOf(path: string): string {
-  return path.split(/[\\/]/).pop() ?? path;
 }

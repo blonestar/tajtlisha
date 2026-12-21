@@ -39,6 +39,7 @@ export type ExportDialogModel = {
   missingTranslationCount: number;
   busy: boolean;
   progress?: number;
+  currentVersionExported: boolean;
   result: ProjectExportResult | null;
   errorMessage: string | null;
   start: () => void;
@@ -78,8 +79,18 @@ export function useExportDialog({
   const [outputs, setOutputs] = useState<ExportOutputs>({ originalSrt: true, translationSrt: true, video: 'none' });
   const [includeLogo, setIncludeLogo] = useState(settings.watermark.enabled);
   const [preparedFor, setPreparedFor] = useState<string | null>(null);
+  const [exportedRevision, setExportedRevision] = useState<number | null>(null);
   const [result, setResult] = useState<ProjectExportResult | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useLayoutEffect(() => {
+    if (!project.source) {
+      setPreparedFor(null);
+      setResult(null);
+      setErrorMessage(null);
+      setOutputs(defaultExportOutputs(settingsRef.current));
+    }
+  }, [project.source]);
 
   const openDialog = useCallback(() => {
     const source = projectRef.current.source;
@@ -134,6 +145,7 @@ export function useExportDialog({
     );
 
     if (outcome.status === 'done') {
+      if (outcome.value.files.length) setExportedRevision(current.revision);
       setResult(outcome.value);
     } else if (outcome.status === 'canceled') {
       setErrorMessage(t(appErrorKey('EXPORT_CANCELED')));
@@ -181,6 +193,7 @@ export function useExportDialog({
     missingTranslationCount: missingTranslations,
     busy: job.job?.kind === 'export',
     progress: job.job?.kind === 'export' ? job.job.progress : undefined,
+    currentVersionExported: exportedRevision === project.revision,
     result,
     errorMessage,
     start: () => void start(),
