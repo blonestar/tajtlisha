@@ -6,11 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-22
+
 ### Added
 - Show or hide the logo above the video preview. When visible, move it to either top corner, adjust its size or open Logo settings.
 
 ### Changed
 - MP4 export uses the logo as shown in the editor. The export dialog no longer asks separately whether to add it.
+
+### Packaging
+- Linux and Windows packages include FFmpeg N-129410-g7deb6639f9.
 
 ## [0.12.0] - 2026-12-21
 
@@ -244,7 +249,8 @@ Settings and restarts, and there are Windows and Linux installers with in-app up
 - Default OpenAI transcription model does not return timestamps.
 - Opening Settings discards the current project.
 
-[Unreleased]: https://github.com/blonestar/tajtlisha/compare/v0.12.0...develop
+[Unreleased]: https://github.com/blonestar/tajtlisha/compare/v0.13.0...develop
+[0.13.0]: https://github.com/blonestar/tajtlisha/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/blonestar/tajtlisha/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/blonestar/tajtlisha/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/blonestar/tajtlisha/compare/v0.9.0...v0.10.0
