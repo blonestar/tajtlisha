@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+### Added
+- Show or hide the logo above the video preview. When visible, move it to either top corner, adjust its size or open Logo settings.
+
+### Changed
+- MP4 export uses the logo as shown in the editor. The export dialog no longer asks separately whether to add it.
+
 ## [0.12.0] - 2026-12-21
 
 ### Added

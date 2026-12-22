@@ -35,7 +35,7 @@ function setup(logoEnabled: boolean) {
   const exportProject = vi.fn((_request: Record<string, unknown>) => Promise.resolve({ files: [] }));
   vi.stubGlobal('tajtlisha', { ...fake.api, export: { exportProject } } as unknown as TajtlishaApi);
 
-  const settings = { ...SETTINGS, watermark: { ...SETTINGS.watermark, enabled: logoEnabled } };
+  const settings = { ...SETTINGS, watermark: { ...SETTINGS.watermark, enabled: logoEnabled, position: 'top_right' as const, sizePercent: 11 } };
   const hook = renderHook(
     () => {
       const store = useProjectStore({ targetLanguage: 'en', api: fake.api });
@@ -52,31 +52,14 @@ describe('useExportDialog logo', () => {
     vi.unstubAllGlobals();
   });
 
-  it('starts from settings.watermark.enabled and sends the settings logo with that choice', async () => {
-    const { hook, exportProject, settings } = setup(true);
+  it.each([true, false])('exports the preview watermark with enabled=%s', async (enabled) => {
+    const { hook, exportProject, settings } = setup(enabled);
     await waitFor(() => expect(hook.result.current.store.ready).toBe(true));
 
     act(() => hook.result.current.exportDialog.openDialog());
-    expect(hook.result.current.exportDialog.includeLogo).toBe(true);
-
-    act(() => hook.result.current.exportDialog.setIncludeLogo(false));
     act(() => hook.result.current.exportDialog.start());
 
     await waitFor(() => expect(exportProject).toHaveBeenCalledTimes(1));
-    expect(exportProject.mock.calls[0]?.[0]).toMatchObject({
-      watermark: { ...settings.watermark, enabled: false }
-    });
-  });
-
-  it('resets the choice to the setting each time the dialog opens', async () => {
-    const { hook } = setup(false);
-    await waitFor(() => expect(hook.result.current.store.ready).toBe(true));
-
-    act(() => hook.result.current.exportDialog.openDialog());
-    expect(hook.result.current.exportDialog.includeLogo).toBe(false);
-
-    act(() => hook.result.current.exportDialog.setIncludeLogo(true));
-    act(() => hook.result.current.exportDialog.openDialog());
-    expect(hook.result.current.exportDialog.includeLogo).toBe(false);
+    expect(exportProject.mock.calls[0]?.[0].watermark).toEqual(settings.watermark);
   });
 });

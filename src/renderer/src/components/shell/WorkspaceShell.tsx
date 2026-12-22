@@ -168,6 +168,7 @@ export function WorkspaceShell({ runtime }: WorkspaceShellProps): ReactElement {
             workspace={workspace}
             busy={busy}
             exportNeedsTranslation={exportNeedsTranslation}
+            onSettingsChange={runtime.updateSettings}
             onOpenSettings={(section = 'connectors') => {
               setInitialSection(section);
               setSettingsOpen(true);
@@ -204,8 +205,6 @@ export function WorkspaceShell({ runtime }: WorkspaceShellProps): ReactElement {
         onBaseNameChange={exportModel.setBaseName}
         outputs={exportModel.outputs}
         onOutputsChange={exportModel.setOutputs}
-        includeLogo={exportModel.includeLogo}
-        onIncludeLogoChange={exportModel.setIncludeLogo}
         sourceLanguage={exportModel.sourceLanguage}
         targetLanguage={exportModel.targetLanguage}
         blockingIssueCount={exportModel.blockingIssueCount}

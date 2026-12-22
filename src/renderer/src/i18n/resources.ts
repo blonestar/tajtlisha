@@ -204,8 +204,10 @@ const baseResources = {
           }
         },
         logo: {
+          show: 'Show logo',
+          configure: 'Logo settings',
           enabled: 'Logo on video',
-          enabledHint: 'Drawn into the exported MP4 and shown in the preview. Can be turned off for a single export.',
+          enabledHint: 'Drawn into the exported MP4 and shown in the preview.',
           content: 'Content',
           contentMarkText: 'Badge + text',
           contentMark: 'Badge only',
@@ -506,8 +508,10 @@ const baseResources = {
           }
         },
         logo: {
+          show: 'Prikaži logo',
+          configure: 'Podešavanja logotipa',
           enabled: 'Logo na videu',
-          enabledHint: 'Urezuje se u izvezeni MP4 i prikazuje u pregledu. Može se isključiti za jedan izvoz.',
+          enabledHint: 'Urezuje se u izvezeni MP4 i prikazuje u pregledu.',
           content: 'Sadržaj',
           contentMarkText: 'Znak + tekst',
           contentMark: 'Samo znak',
@@ -808,8 +812,10 @@ const baseResources = {
           }
         },
         logo: {
+          show: 'Прикажи лого',
+          configure: 'Подешавања логотипа',
           enabled: 'Лого на видеу',
-          enabledHint: 'Урезује се у извезени MP4 и приказује у прегледу. Може се искључити за један извоз.',
+          enabledHint: 'Урезује се у извезени MP4 и приказује у прегледу.',
           content: 'Садржај',
           contentMarkText: 'Знак + текст',
           contentMark: 'Само знак',

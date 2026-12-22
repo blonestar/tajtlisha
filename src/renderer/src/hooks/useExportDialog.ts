@@ -30,9 +30,6 @@ export type ExportDialogModel = {
   setBaseName: (value: string) => void;
   outputs: ExportOutputs;
   setOutputs: (outputs: ExportOutputs) => void;
-  /** Per-export logo choice. Starts from settings.watermark.enabled each time the dialog opens. */
-  includeLogo: boolean;
-  setIncludeLogo: (value: boolean) => void;
   sourceLanguage: string;
   targetLanguage: string;
   blockingIssueCount: number;
@@ -77,7 +74,6 @@ export function useExportDialog({
   const [outputFolder, setOutputFolder] = useState<string | null>(null);
   const [baseName, setBaseName] = useState('');
   const [outputs, setOutputs] = useState<ExportOutputs>({ originalSrt: true, translationSrt: true, video: 'none' });
-  const [includeLogo, setIncludeLogo] = useState(settings.watermark.enabled);
   const [preparedFor, setPreparedFor] = useState<string | null>(null);
   const [exportedRevision, setExportedRevision] = useState<number | null>(null);
   const [result, setResult] = useState<ProjectExportResult | null>(null);
@@ -101,7 +97,6 @@ export function useExportDialog({
       setOutputs(defaultExportOutputs(settingsRef.current));
       setPreparedFor(source.inputPath);
     }
-    setIncludeLogo(settingsRef.current.watermark.enabled);
     setResult(null);
     setErrorMessage(null);
     setOpen(true);
@@ -137,7 +132,9 @@ export function useExportDialog({
           sourceLanguage: sourceLanguageCode(current),
           targetLanguage: current.targetLanguage,
           style: current.style,
-          watermark: { ...settingsRef.current.watermark, enabled: options?.includeLogo ?? includeLogo },
+          watermark: options
+            ? { ...settingsRef.current.watermark, enabled: options.includeLogo }
+            : settingsRef.current.watermark,
           outputs: options?.outputs ?? outputs,
           overwritePolicy: options ? 'create_copy' : settingsRef.current.exportDefaults.overwritePolicy
         }),
@@ -156,7 +153,7 @@ export function useExportDialog({
       setErrorMessage(detail ? `${t(appErrorKey(outcome.code))} (${detail})` : t(appErrorKey(outcome.code)));
     }
     return outcome;
-  }, [api, baseName, includeLogo, job, outputFolder, outputs, t]);
+  }, [api, baseName, job, outputFolder, outputs, t]);
 
   const showInFolder = useCallback(
     (path: string) => {
@@ -185,8 +182,6 @@ export function useExportDialog({
     setBaseName,
     outputs,
     setOutputs,
-    includeLogo,
-    setIncludeLogo,
     sourceLanguage: sourceLanguageCode(project),
     targetLanguage: project.targetLanguage,
     blockingIssueCount: blocking,
