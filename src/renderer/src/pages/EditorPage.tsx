@@ -1,3 +1,6 @@
+import ArrowUpLeft from 'lucide-react/dist/esm/icons/arrow-up-left.js';
+import ArrowUpRight from 'lucide-react/dist/esm/icons/arrow-up-right.js';
+import Settings from 'lucide-react/dist/esm/icons/settings.js';
 import List from 'lucide-react/dist/esm/icons/list.js';
 import Sparkles from 'lucide-react/dist/esm/icons/sparkles.js';
 import SlidersHorizontal from 'lucide-react/dist/esm/icons/sliders-horizontal.js';
@@ -19,6 +22,7 @@ import { useImperativeHandle, useCallback, useEffect, useMemo, useRef, useState 
 import { useTranslation } from 'react-i18next';
 import CircleAlert from 'lucide-react/dist/esm/icons/circle-alert.js';
 import X from 'lucide-react/dist/esm/icons/x.js';
+import { WATERMARK_RANGES } from '../../../shared/watermark-geometry';
 import type { TajtlishaApi } from '../../../shared/types/ipc';
 import { type CaptionRow, type PreviewTrack } from '../../../shared/types/project';
 import type { SubtitlePresetId, SubtitleStyle } from '../../../shared/types/style';
@@ -66,7 +70,8 @@ export type EditorPageProps = {
   busy: boolean;
   /** Whether the chosen export outputs read the translation (SRT or burned-in). */
   exportNeedsTranslation: boolean;
-  onOpenSettings: (section?: 'connectors' | 'transcription' | 'translation') => void;
+  onSettingsChange: (patch: Partial<AppSettings>) => void;
+  onOpenSettings: (section?: 'logo' | 'connectors' | 'transcription' | 'translation') => void;
   aiJob: ActiveJob | null;
 };
 
@@ -78,6 +83,7 @@ export function EditorPage({
   busy,
   aiJob,
   exportNeedsTranslation,
+  onSettingsChange,
   onOpenSettings
 }: EditorPageProps): ReactElement {
   const { t } = useTranslation();
@@ -322,6 +328,11 @@ export function EditorPage({
   const languageValue = (code: string | undefined): string => (!code || code === UNKNOWN_LANGUAGE ? 'auto' : code);
 
   const { timeline } = layout;
+  const logo = settings.watermark;
+  const logoCorners = [
+    ['top_left', ArrowUpLeft, t('settings.logo.positionTopLeft')],
+    ['top_right', ArrowUpRight, t('settings.logo.positionTopRight')]
+  ] as const;
   const tabs = [
     ['captions', List],
     ['ai', Sparkles],
@@ -354,6 +365,54 @@ export function EditorPage({
           ) : (
             <strong>{t('studio.preview')}</strong>
           )}
+          <div className="segmented preview-logo" role="group" aria-label={t('settings.nav.logo')}>
+            <label title={t('settings.logo.enabledHint')}>
+              <input
+                type="checkbox"
+                aria-label={t('settings.logo.show')}
+                checked={logo.enabled}
+                onChange={(event) => onSettingsChange({ watermark: { ...logo, enabled: event.target.checked } })}
+              />
+              {t('settings.nav.logo')}
+            </label>
+            {logo.enabled && (
+              <>
+                {logoCorners.map(([position, Icon, label]) => (
+                  <button
+                    key={position}
+                    type="button"
+                    aria-label={label}
+                    title={label}
+                    aria-pressed={logo.position === position}
+                    onClick={() => onSettingsChange({ watermark: { ...logo, position } })}
+                  >
+                    <Icon size={16} />
+                  </button>
+                ))}
+                <label title={t('settings.logo.size')}>
+                  <input
+                    type="range"
+                    aria-label={t('settings.logo.size')}
+                    {...WATERMARK_RANGES.sizePercent}
+                    value={logo.sizePercent}
+                    onChange={(event) => onSettingsChange({ watermark: { ...logo, sizePercent: event.target.valueAsNumber } })}
+                  />
+                  <span>{t('settings.logo.percentValue', { value: logo.sizePercent })}</span>
+                </label>
+                <button
+                  type="button"
+                  aria-label={t('settings.logo.configure')}
+                  title={t('settings.logo.configure')}
+                  onClick={async () => {
+                    if (document.fullscreenElement) await document.exitFullscreen();
+                    onOpenSettings('logo');
+                  }}
+                >
+                  <Settings size={15} />
+                </button>
+              </>
+            )}
+          </div>
           {source && (
             <span className="preview-resolution muted">
               {source.width} &times; {source.height}

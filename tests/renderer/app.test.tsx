@@ -110,6 +110,35 @@ describe('App shell', () => {
     expect(screen.getByDisplayValue('Zdravo svima')).toBeInTheDocument();
   });
 
+  it('changes the logo from the preview and opens its settings directly', async () => {
+    render(<App />);
+    const show = await screen.findByRole('checkbox', { name: 'Show logo' });
+    expect(show).toBeChecked();
+    const size = screen.getByRole('slider', { name: 'Size' });
+    fireEvent.change(size, { target: { value: '11' } });
+    expect(size).toHaveValue('11');
+    fireEvent.click(show);
+    expect(show).not.toBeChecked();
+    expect(screen.queryByRole('slider', { name: 'Size' })).toBeNull();
+    for (const name of ['Top right', 'Top left', 'Logo settings']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+    fireEvent.click(show);
+    expect(screen.getByRole('slider', { name: 'Size' })).toHaveValue('11');
+    const right = screen.getByRole('button', { name: 'Top right' });
+    fireEvent.click(right);
+    expect(show).toBeChecked();
+    expect(right).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Top left' }));
+    expect(right).toHaveAttribute('aria-pressed', 'false');
+    expect(fake.api.settings.update).toHaveBeenLastCalledWith({
+      watermark: expect.objectContaining({ enabled: true, position: 'top_left', sizePercent: 11 })
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Logo settings' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Settings' });
+    expect(within(dialog).getByRole('switch', { name: 'Logo on video' })).toBeChecked();
+  });
+
   it('drops the exact frame when the logo settings change, because the old logo is burned into it', async () => {
     render(<App />);
     await screen.findByDisplayValue('Zdravo svima');

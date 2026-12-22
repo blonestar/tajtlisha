@@ -144,8 +144,9 @@ Trenutna implementacija ima project export servis koji:
 ## Logo watermark
 
 Logo (`src/shared/types/watermark.ts`, `src/shared/watermark-geometry.ts`) se
-crta u burned-in MP4 i u preview-u. Podrazumevano je ukljucen; moze se iskljuciti
-u Settings > Logo i za pojedinacan izvoz (checkbox "Add logo" u Export dijalogu).
+crta u burned-in MP4 i u preview-u. Podrazumevano je ukljucen. Kontrole iznad
+videa i Settings > Logo menjaju ista podesavanja. Izvoz iz editora koristi
+trenutna podesavanja pregleda bez dodatnog izbora u Export dijalogu.
 
 - Sadrzaj: `mark_text` (znak + tekst, podrazumevano), `mark` (samo znak) ili `text` (samo tekst).
   Znak su do 3 znaka u kucici (podrazumevano `T`), tekst je do 30 znakova (podrazumevano `tajtliša`).
